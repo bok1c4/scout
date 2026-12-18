@@ -881,7 +881,9 @@ function md(text){
       out.push(`<${ord?"ol":"ul"}>${items.map(x=>`<li>${inline(x)}</li>`).join("")}</${ord?"ol":"ul"}>`); continue; }
     if(/^>\s?/.test(l)){ const b=[]; while(i<L.length && /^>\s?/.test(L[i])) b.push(L[i++].replace(/^>\s?/,"")); out.push(`<blockquote>${inline(b.join(" "))}</blockquote>`); continue; }
     if(!l.trim()){ i++; continue; }
-    const p=[]; while(i<L.length && L[i].trim() && !/^(#|\||>|```)/.test(L[i]) && !isList(L[i])) p.push(L[i++]); out.push(`<p>${inline(p.join(" "))}</p>`);
+    // A paragraph always takes its first line, so a line no branch above claims (say "#123 is …") cannot stall the loop;
+    // it ends only where another block really starts (a "#" counts as a heading only when the heading branch would take it).
+    const p=[L[i++]]; while(i<L.length && L[i].trim() && !/^(#{1,4}\s|\||>|```)/.test(L[i]) && !isList(L[i])) p.push(L[i++]); out.push(`<p>${inline(p.join(" "))}</p>`);
   }
   return `<div class="md">${out.join("")}</div>`;
 }
