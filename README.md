@@ -13,7 +13,7 @@ Local web tool that decides which GitHub pull request to turn into an AI-trainin
 
 ## What it is
 
-I write software-engineering tasks for training and evaluating AI models on micro1's Helix platform. A task starts from a merged GitHub pull request: the bug before the fix, the fix, and tests that tell a correct fix from a wrong one. Most PRs make bad tasks. The fix is too easy for a cheap model, or it cannot be tested fairly, or someone else has already claimed it. Finding out costs time and model credits.
+Scout is a local web tool that decides which merged GitHub pull request to turn into the next software-engineering task for training and evaluating AI models on micro1's Helix platform, where I write such tasks. A task starts from a merged GitHub pull request: the bug before the fix, the fix, and tests that tell a correct fix from a wrong one. Most PRs make bad tasks. The fix is too easy for a cheap model, or it cannot be tested fairly, or someone else has already claimed it. Finding out costs time and model credits.
 
 Scout keeps everything known about each candidate PR in one place and answers three questions: is anything worth taking now, what is the next cheap step that would settle a candidate, and is a new idea better than a task I already hold. It sits on top of a pipeline of scripts (a GitHub radar, a mechanical screen, a Docker "spike" that builds the test environment, a kill-test that lets a cheap model try the fix) and reads what they wrote. It can start those scripts, but it never claims or submits anything on Helix: those are my clicks.
 
