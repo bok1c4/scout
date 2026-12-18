@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# scout: start, open and manage the Scout UI.
+# With Herdr (hc on PATH) the server runs as a herdr terminal named "scout", so it stays
+# alive when this shell closes; without it, "scout start" runs the server in the foreground.
+set -euo pipefail
+
+PORT="${SCOUT_PORT:-8765}"
+URL="http://127.0.0.1:${PORT}"
+DIR="${SCOUT_DIR:-$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)}"
+NAME="scout"
+
+running() { curl -fs -o /dev/null --max-time 2 "$URL/api/stats"; }
+
+start() {
+  if running; then echo "scout: already running at $URL"; return; fi
+  if ! command -v hc >/dev/null; then cd "$DIR" && exec python3 -I server.py --port "$PORT"; fi
+  hc rm "$NAME" >/dev/null 2>&1 || true          # drop a finished one with the same name
+  hc run --bg --keep --no-parent --name "$NAME" --cwd "$DIR" \
+     --label app=scout python3 -I server.py --port "$PORT" >/dev/null 2>&1 || true   # hc may time out yet start it
+  for _ in $(seq 1 80); do running && break; sleep 0.25; done
+  running && echo "scout: running at $URL (herdr terminal '$NAME')" \
+          || { echo "scout: did not come up; see: hc read $NAME" >&2; exit 1; }
+}
+
+case "${1:-open}" in
+  open)    start; xdg-open "$URL" >/dev/null 2>&1 || true ;;
+  start)   start ;;
+  stop)    hc kill "$NAME" >/dev/null 2>&1 && echo "scout: stopped" || echo "scout: not running" ;;
+  restart) hc kill "$NAME" >/dev/null 2>&1 || true; sleep 1; start ;;
+  status)  running && echo "scout: running at $URL" || echo "scout: stopped" ;;
+  logs)    hc read "$NAME" | tail -n "${2:-40}" ;;
+  import)  python3 -I "$DIR/db.py" import ;;
+  backfill) python3 -I "$DIR/db.py" backfill ;;
+  url)     echo "$URL" ;;
+  *) cat <<EOF
+scout            start if needed and open the UI in the browser
+scout start      start the server only (herdr terminal '$NAME')
+scout stop       stop it
+scout restart    restart it (reloads code and re-imports everything)
+scout status     is it running
+scout logs [n]   last n lines of server output
+scout import     re-import poller/spike/probe/triage/notes into the database
+scout backfill   run the mechanical screen for candidates that lack one
+EOF
+  ;;
+esac

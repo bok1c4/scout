@@ -1,0 +1,14 @@
+# Workspace-specific settings: data paths and the Helix pipeline (copy scout.example.json)
+scout.local.json
+
+# Python
+__pycache__/
+*.pyc
+
+# Data never lives here (it is in the workspace), but just in case
+*.db
+*.db-*
+*.log
+
+# Working notes from the redesign (the mockup is published in docs/mockup/)
+/proposal/

@@ -1,0 +1,10 @@
+{
+  "workspace": "~/scout-workspace",
+  "paths": {"tasks": "tasks", "doc_slack": "kb/slack-analysis.md"},
+  "helix": {
+    "origin": "https://helix.example.com",
+    "api": "https://api.helix.example.com",
+    "pipeline": "00000000-0000-0000-0000-000000000000",
+    "domain": "Multimodal SWE"
+  }
+}

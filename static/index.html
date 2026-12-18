@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scout · PR candidates</title>
+<script>/* theme before first paint: auto (OS) / light / dark, kept in localStorage */
+(function(){ var t = localStorage.getItem("scout-theme") || "auto"; var dark = t === "dark" || (t === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
+  document.documentElement.dataset.theme = dark ? "dark" : "light"; })();</script>
+<style>
+:root{
+  --bg:#f6f6f3; --panel:#ffffff; --ink:#1d1d1b; --muted:#6b6b66; --faint:#9a9993; --line:#e6e5df; --hover:#f1f0ea; --sel:#e9eefb;
+  --accent:#3b5bdb; --accent-bg:#e8edfc; --ok:#2b8a3e; --ok-bg:#e7f5ea; --bad:#c92a2a; --bad-bg:#fdecec; --warn:#a85d00; --warn-bg:#fff3dd;
+  --info:#5f3dc4; --info-bg:#f0ecfb; --add-bg:#e6f4ea; --add-ink:#1e6b33; --del-bg:#fdecea; --del-ink:#a61e1e; --hunk:#eef2fb;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color-scheme: light;
+}
+:root[data-theme=dark]{
+  --bg:#141413; --panel:#1c1c1a; --ink:#ecebe6; --muted:#a3a29c; --faint:#77766f; --line:#2d2d2a; --hover:#252523; --sel:#222c45;
+  --accent:#8aa4ff; --accent-bg:#222c45; --ok:#69db7c; --ok-bg:#16301f; --bad:#ff8787; --bad-bg:#3a1a1a; --warn:#ffc078; --warn-bg:#3a2a12;
+  --info:#b197fc; --info-bg:#2a2340; --add-bg:#16301f; --add-ink:#8ce99a; --del-bg:#3a1a1a; --del-ink:#ffa8a8; --hunk:#1e2433; color-scheme: dark;
+}
+*{box-sizing:border-box} html,body{height:100%}
+body{margin:0;font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink);display:flex;flex-direction:column}
+a{color:var(--accent);text-decoration:none} a:hover{text-decoration:underline}
+button{font:inherit;color:inherit}
+header{display:flex;align-items:center;gap:18px;padding:0 18px;height:52px;border-bottom:1px solid var(--line);background:var(--panel);flex:none}
+.brand{font-weight:650;font-size:16px;display:flex;align-items:center;gap:8px} .brand i{width:10px;height:10px;border-radius:50%;background:var(--accent)}
+nav{display:flex;gap:2px;height:100%} nav a{display:flex;align-items:center;gap:6px;padding:0 12px;color:var(--muted);border-bottom:2px solid transparent;font-weight:500}
+nav a:hover{color:var(--ink);text-decoration:none} nav a.on{color:var(--ink);border-bottom-color:var(--accent)}
+nav a .n{font-size:11px;background:var(--hover);border-radius:999px;padding:0 6px;color:var(--muted)}
+.hright{margin-left:auto;display:flex;gap:8px;align-items:center}
+.pill{display:inline-flex;gap:6px;align-items:center;font-size:12.5px;border:1px solid var(--line);border-radius:999px;padding:3px 10px;color:var(--muted);background:var(--panel);white-space:nowrap}
+a.pill:hover{text-decoration:none;background:var(--hover)} .pill b{color:var(--ink);font-weight:600}
+.pill i{width:8px;height:8px;border-radius:50%;background:var(--faint);display:inline-block}
+.pill.ok i{background:var(--ok)} .pill.warn i{background:var(--warn)} .pill.bad i{background:var(--bad)} .pill.run i{background:var(--accent);animation:pulse 1s infinite alternate}
+@keyframes pulse{to{opacity:.3}}
+main{flex:1;min-height:0;display:flex}
+.page{flex:1;overflow:auto} .pagein{padding:22px 28px 80px;max-width:1180px;margin:0 auto}
+h1{font-size:22px;margin:0 0 4px} .lead{color:var(--muted);margin:0 0 18px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px}
+.card h3{margin:0 0 10px;font-size:14px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.card h3 .muted{font-weight:400}
+.muted{color:var(--muted)} .small{font-size:12.5px} .faint{color:var(--faint)} .pos{color:var(--ok)} .neg{color:var(--bad)} .wrn{color:var(--warn)}
+.chip{display:inline-block;font-size:11.5px;font-weight:600;padding:0 8px;border-radius:999px;line-height:20px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.chip.ok{color:var(--ok);background:var(--ok-bg);border-color:transparent} .chip.bad{color:var(--bad);background:var(--bad-bg);border-color:transparent}
+.chip.warn{color:var(--warn);background:var(--warn-bg);border-color:transparent} .chip.acc{color:var(--accent);background:var(--accent-bg);border-color:transparent}
+.chip.info{color:var(--info);background:var(--info-bg);border-color:transparent}
+.chips{display:flex;gap:4px;flex-wrap:wrap}
+.btn{font-size:13px;font-weight:600;border:1px solid var(--line);background:var(--panel);border-radius:7px;padding:6px 12px;cursor:pointer;display:inline-flex;gap:6px;align-items:center;white-space:nowrap;color:var(--ink)}
+.btn:hover{background:var(--hover);text-decoration:none} .btn.pri{background:var(--accent);border-color:var(--accent);color:#fff} .btn.pri:hover{filter:brightness(1.08)}
+.btn:disabled{opacity:.5;cursor:default} .btn .c{font-weight:400;opacity:.8} .btn.sm{font-size:12px;padding:3px 9px} .btn.ghost{border-color:transparent;background:none;color:var(--muted)}
+.btn.on{outline:2px solid currentColor} .d-take{color:var(--ok)} .d-watch{color:var(--warn)} .d-skip{color:var(--bad)}
+.grid{display:grid;gap:14px} .g2{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)} .g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media (max-width:900px){.g2,.g4{grid-template-columns:1fr}}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;display:block;color:var(--ink)} a.stat:hover{text-decoration:none;background:var(--hover)}
+.stat .l{font-size:12px;color:var(--muted)} .stat .v{font-size:20px;font-weight:650} .stat .s{font-size:12px;color:var(--muted)}
+.stat.warn{border-color:var(--warn)} .stat.bad{border-color:var(--bad)}
+.bar{height:6px;background:var(--hover);border-radius:3px;overflow:hidden;margin-top:6px} .bar i{display:block;height:100%;background:var(--accent)} .bar.warn i{background:var(--warn)} .bar.bad i{background:var(--bad)}
+table.t{width:100%;border-collapse:collapse;font-size:13px} table.t td,table.t th{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+table.t th{font-size:12px;color:var(--muted);font-weight:600} table.t tr.click{cursor:pointer} table.t tr.click:hover{background:var(--hover)}
+.lvl{display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:12.5px;white-space:nowrap}
+.lvl .dots{display:inline-flex;gap:2px;flex:none} .lvl .dots i{width:7px;height:7px;border-radius:50%;background:var(--line)} .lvl.l4 .dots i.on{background:var(--ok)}
+.lvl.l2 .dots i.on,.lvl.l3 .dots i.on{background:var(--warn)} .lvl.l1 .dots i.on,.lvl.l0 .dots i.on{background:var(--faint)}
+[data-tip]{position:relative}
+[data-tip]:hover::after{content:attr(data-tip);position:absolute;left:0;top:100%;margin-top:4px;z-index:40;background:var(--ink);color:var(--bg);font-size:11.5px;font-weight:400;line-height:1.4;padding:5px 8px;border-radius:5px;white-space:normal;width:max-content;max-width:320px;text-transform:none;letter-spacing:0}
+.banner{border:1px solid var(--warn);background:var(--warn-bg);color:var(--ink);border-radius:8px;padding:8px 12px;font-size:13px;margin-bottom:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.banner.err{border-color:var(--bad);background:var(--bad-bg)}
+.skel{height:12px;border-radius:6px;background:linear-gradient(90deg,var(--hover),var(--line),var(--hover));background-size:200% 100%;animation:sk 1.2s infinite;margin:9px 0}
+@keyframes sk{to{background-position:-200% 0}}
+.empty{color:var(--muted);padding:50px 30px;text-align:center} .empty b{display:block;color:var(--ink);font-size:15px;margin-bottom:4px}
+kbd{font-family:var(--mono);font-size:11px;border:1px solid var(--line);border-radius:4px;padding:0 4px;color:var(--muted)}
+code{font-family:var(--mono);font-size:12px;background:var(--hover);padding:0 4px;border-radius:4px;word-break:break-all}
+pre{font-family:var(--mono);font-size:12.5px;white-space:pre-wrap;word-break:break-word;margin:0}
+.quote{background:var(--bg);border-left:3px solid var(--accent);padding:10px 12px}
+details summary{cursor:pointer;color:var(--accent);margin:6px 0}
+textarea{width:100%;min-height:90px;font:inherit;padding:8px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink)}
+/* candidates */
+.split{display:flex;flex:1;min-height:0;min-width:0}
+.side{width:480px;min-width:360px;border-right:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column}
+.views{display:flex;gap:2px;padding:8px 10px 0;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.views button{border:0;background:none;padding:6px 9px 8px;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;font-size:13px;font-weight:500}
+.views button b{font-weight:600;margin-left:4px;color:var(--faint)} .views button.on{color:var(--ink);border-bottom-color:var(--accent)} .views button.on b{color:var(--accent)}
+.vdesc{padding:8px 12px 0;font-size:12px;color:var(--muted)}
+.fbar{padding:8px 12px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;border-bottom:1px solid var(--line)}
+.fbar #q{flex:1 1 100%;font:inherit;font-size:13px;padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink)}
+.fsel{position:relative} .fsel>button{font-size:12.5px;border:1px dashed var(--line);background:var(--panel);border-radius:999px;padding:2px 10px;cursor:pointer;color:var(--muted)}
+.fsel>button.set{border-style:solid;border-color:var(--accent);color:var(--accent);background:var(--accent-bg)}
+.menu{position:absolute;top:100%;left:0;margin-top:4px;z-index:30;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.18);padding:6px;min-width:250px}
+.menu label{display:flex;gap:8px;align-items:center;padding:4px 6px;border-radius:5px;cursor:pointer;font-size:13px} .menu label:hover{background:var(--hover)}
+.menu label .ct{margin-left:auto;color:var(--faint);font-size:12px} .menu .hint{font-size:11.5px;color:var(--muted);padding:4px 6px}
+.count{display:flex;justify-content:space-between;padding:6px 12px;font-size:12px;color:var(--muted);border-bottom:1px solid var(--line)}
+.count select{font:inherit;font-size:12px;border:0;background:none;color:var(--ink);cursor:pointer}
+.list{overflow:auto;flex:1}
+.row{padding:10px 12px;border-bottom:1px solid var(--line);cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px}
+.row:hover{background:var(--hover)} .row.sel{background:var(--sel)}
+.row .t{font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .row .k{font-size:12px;color:var(--muted)}
+.row .why{grid-column:1/-1;font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .right{text-align:right}
+.detailpane{flex:1;overflow:auto;min-width:0}
+.back{display:none}
+@media (max-width:1100px){ .split.hassel .side{display:none} .split:not(.hassel) .detailpane{display:none} .split:not(.hassel) .side{width:100%} .back{display:inline} }
+/* candidate page */
+.cand{padding:18px 26px 80px;max-width:1180px}
+.crumbs{font-size:12.5px;color:var(--muted);margin-bottom:6px}
+.cand h2{margin:0 0 2px;font-size:20px;line-height:1.3}
+.strip{border:1px solid var(--line);border-radius:12px;background:var(--panel);margin:14px 0}
+.verdict{padding:12px 16px;border-bottom:1px solid var(--line);border-radius:12px 12px 0 0}
+.verdict .big{font-size:15px;font-weight:650} .verdict .why{color:var(--muted);font-size:13px;margin-top:2px}
+.verdict.go{background:var(--ok-bg)} .verdict.maybe{background:var(--warn-bg)} .verdict.no{background:var(--hover)} .verdict.mine{background:var(--info-bg)}
+.conflict{padding:8px 16px;border-bottom:1px solid var(--line);font-size:13px;background:var(--bad-bg)} .conflict.soft{background:var(--warn-bg)}
+.facts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-bottom:1px solid var(--line)}
+@media (max-width:1100px){.facts{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.facts>div{padding:10px 14px;border-right:1px solid var(--line);min-width:0} .facts>div:last-child{border-right:0}
+.facts .lvl{white-space:normal;align-items:flex-start}
+.facts .l{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px} .facts .v{font-weight:600;margin-top:2px} .facts .s{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.nextrow{padding:12px 16px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.nextrow .txt{flex:1;min-width:280px} .nextrow .txt>b{display:block;font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+.budget{font-size:12px;color:var(--warn)} .actmsg{font-size:12.5px;color:var(--muted)}
+.more{position:relative} .more>summary{list-style:none;color:var(--muted);font-size:12.5px;margin:0;padding:4px 8px} .more>summary::-webkit-details-marker{display:none}
+.more .menu{display:flex;flex-direction:column;gap:4px;right:0;left:auto}
+.stabs{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;gap:2px;border-bottom:1px solid var(--line);margin:0 0 14px;flex-wrap:wrap}
+.stabs button{border:0;background:none;padding:9px 14px;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent}
+.stabs button.on{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
+.fa{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.fa ul{margin:0;padding:0;list-style:none} .fa li{padding:6px 0;border-bottom:1px dashed var(--line);font-size:13px;display:flex;gap:8px}
+.fa li .p{font-weight:700;min-width:34px;text-align:right;flex:none}
+.kv{display:grid;grid-template-columns:170px minmax(0,1fr);gap:8px 14px;font-size:13.5px} .kv>div:nth-child(odd){color:var(--muted)}
+.kv code{font-size:12px}
+.seedbig{font-size:24px;font-weight:700} .band-in{color:var(--ok)} .band-hard{color:var(--warn)} .band-easy{color:var(--bad)}
+.seed ul{margin:6px 0 0;padding-left:18px} .seed li{margin:3px 0}
+.btnrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.btnrow button{font:inherit;font-size:13px;padding:5px 11px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);cursor:pointer}
+.btnrow button.on{background:var(--accent-bg);border-color:var(--accent);color:var(--accent)}
+.file{border:1px solid var(--line);border-radius:8px;margin-bottom:12px;overflow:hidden;background:var(--panel)}
+.file .fh{padding:7px 10px;font-family:var(--mono);font-size:12.5px;background:var(--hover);border-bottom:1px solid var(--line);cursor:pointer;display:flex;justify-content:space-between}
+.file .fh .n{color:var(--muted)}
+.dt{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:12.3px;table-layout:fixed}
+.dt td{padding:0 8px;white-space:pre-wrap;word-break:break-all;vertical-align:top} .dt td.ln{width:46px;color:var(--faint);text-align:right;user-select:none;padding-right:6px}
+.dt tr.add td.c,.dt td.c.add{background:var(--add-bg);color:var(--add-ink)} .dt tr.del td.c,.dt td.c.del{background:var(--del-bg);color:var(--del-ink)} .dt tr.hunk td{background:var(--hunk);color:var(--muted)}
+.runs td.r1{color:var(--ok);font-weight:700} .runs td.r0{color:var(--bad);font-weight:700} .runs tr.click{cursor:pointer} .runs tr.click:hover{background:var(--hover)}
+/* runs + library */
+.job{display:grid;grid-template-columns:110px minmax(0,1fr) 130px;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px}
+.job pre{font-size:11.5px;color:var(--muted);max-height:90px;overflow:hidden;margin-top:4px}
+.st-running{color:var(--accent);font-weight:600} .st-queued{color:var(--warn);font-weight:600} .st-done{color:var(--ok);font-weight:600} .st-failed,.st-interrupted,.st-stopped{color:var(--bad);font-weight:600} .st-cancelled{color:var(--faint)}
+.bm{display:inline-block;padding:6px 12px;border:1px dashed var(--accent);border-radius:6px;font-weight:600;cursor:grab}
+.toc{position:sticky;top:0;background:var(--bg);padding:8px 0 10px;display:flex;gap:6px;flex-wrap:wrap;z-index:1}
+.toc a{font-size:13px;border:1px solid var(--line);background:var(--panel);color:var(--muted);border-radius:999px;padding:3px 12px}
+.toc a:hover{text-decoration:none} .toc a.on{background:var(--accent-bg);border-color:var(--accent);color:var(--accent)}
+.gate{display:grid;grid-template-columns:54px minmax(0,1fr) 150px;gap:14px;padding:14px 8px;border-bottom:1px solid var(--line);scroll-margin-top:60px}
+.gate .id{font-weight:700;font-size:18px;color:var(--accent)} .gate.flash{background:var(--accent-bg)}
+.stats3{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:18px}
+.metric{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px} .metric .l{color:var(--muted);font-size:12.5px} .metric .v{font-size:22px;font-weight:600}
+.md h1{font-size:19px;margin:22px 0 8px} .md h2{font-size:17px;margin:22px 0 8px;padding-top:10px;border-top:1px solid var(--line)} .md h3{font-size:15px;margin:16px 0 6px}
+.md p,.md li{line-height:1.6} .md code{font-size:12.5px}
+.md table{border-collapse:collapse;width:100%;font-size:13px;margin:8px 0}
+.md td,.md th{border:1px solid var(--line);padding:5px 8px;vertical-align:top;text-align:left} .md th{background:var(--hover)}
+.md blockquote{margin:8px 0;padding:4px 12px;border-left:3px solid var(--line);color:var(--muted)}
+.logline{font-family:var(--mono);font-size:12.5px;padding:3px 0;border-bottom:1px solid var(--line)}
+.barw{height:10px;background:var(--hover);border-radius:5px;overflow:hidden} .barw i{display:block;height:100%;background:var(--accent)}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><i></i>Scout</div>
+  <nav id="nav">
+    <a href="#/home" data-p="home">Home</a><a href="#/cands" data-p="cands">Candidates</a><a href="#/mine" data-p="mine">My tasks <span class="n" id="nmine"></span></a><a href="#/runs" data-p="runs">Runs</a><a href="#/library" data-p="library">Library</a>
+  </nav>
+  <div class="hright">
+    <a class="pill" id="psync" href="#/runs" data-tip="Helix idea queue, read by the ⟳ Scout sync bookmark. Amber after 45 min: 'nobody has it' may be out of date."><i></i>queue <b>…</b></a>
+    <a class="pill" id="pspend" href="#/runs" data-tip="Money spent on model runs today, of the daily budget. Over it, a paid job asks first."><i></i><b>…</b></a>
+    <a class="pill" id="prun" href="#/runs" data-tip="Scout jobs running or queued now (the poller's own runs show on Runs → Activity)."><i></i><b>0</b> running</a>
+    <button class="btn ghost sm" id="theme" title="Theme: auto (follows the system) / light / dark"></button>
+  </div>
+</header>
+<main id="main"></main>
+<script>
+const CFG = /*SCOUT_CONFIG*/{}; /* filled in by server.py from scout.local.json */
+const $ = (s, el=document) => el.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const enc = encodeURIComponent;
+async function api(path, opts){
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), (opts && opts.timeout) || 120000);
+  let r; try{ r = await fetch(path, Object.assign({signal: ctl.signal}, opts)); }
+  catch(e){ throw new Error(e.name === "AbortError" ? "no answer from Scout in time" : "Scout is not reachable (is the server running? `scout start`)"); }
+  finally{ clearTimeout(t); }
+  const ct = r.headers.get("content-type")||""; const body = ct.includes("json") ? await r.json() : await r.text();
+  if(!r.ok) throw new Error((body && body.error) || ("server answered " + r.status)); return body;
+}
+const POST = (path, obj) => api(path, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(obj)});
+const skel = (n=3) => Array.from({length:n}, (_, i) => `<div class="skel" style="width:${[70,100,55,85,40][i%5]}%"></div>`).join("");
+const loadingCard = what => `<div class="card"><div class="small muted">${esc(what)}</div>${skel(3)}</div>`;
+const errorHtml = (what, e, retry) => `<div class="banner err"><b>Couldn't load ${esc(what)}</b><span>${esc(e && e.message || e)}</span>${retry?`<button class="btn sm" onclick="${retry}">Retry</button>`:""}</div>`;
+const ago = iso => { if(!iso) return "never"; const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 1 ? "just now" : m < 60 ? m+" min ago" : m < 2880 ? Math.round(m/60)+" h ago" : Math.round(m/1440)+" days ago"; };
+const hm = iso => String(iso||"").replace("T"," ").slice(5,16);
+
+/* ------------------------------------------------ one dictionary: plain labels, codes in tooltips */
+const NEXT = {
+  kill:   {l:"Needs a kill-test", cls:"acc", tip:"next_kind = kill · 4 Haiku runs against a fair test (~$1.20): too easy if 2+ pass.", job:"kill", btn:"Run kill-test"},
+  spike:  {l:"Needs a diff read", cls:"acc", tip:"next_kind = spike · Opus reads the diff and builds the test environment (~$0.25).", job:"spike", btn:"Run spike"},
+  probe:  {l:"Needs a probe", cls:"acc", tip:"next_kind = probe · 4 Haiku + 4 Opus runs: the band check before claiming (~$5).", job:"probe", btn:"Run probe 4+4"},
+  read:   {l:"Read model runs", cls:"acc", tip:"next_kind = read · runs exist: read the verdict and the misses."},
+  screen: {l:"Not screened", cls:"", tip:"next_kind = screen · mechanical gates not run yet (free)."},
+  check:  {l:"Maybe claimed", cls:"warn", tip:"next_kind = check · the idea left the Helix queue: check existing work before spending."},
+  mine:   {l:"My task", cls:"info", tip:"next_kind = mine · you created or claimed this task on Helix."},
+  review: {l:"With Helix", cls:"info", tip:"next_kind = review · submitted or in review."},
+  blocked:{l:"Blocked", cls:"warn", tip:"next_kind = blocked · needs a test environment the tools can't build yet."},
+  done:   {l:"Done / rejected", cls:"", tip:"next_kind = done · nothing to do; the reason is on the row."},
+};
+const PROOF = [
+  {l:"No evidence", tip:"L0 · no Helix seed in band and no kill-test yet."},
+  {l:"Evidence, GPU only", tip:"L1 · evidence exists, but a fair grader needs WebGL/WebGPU output."},
+  {l:"Evidence, not kill-tested", tip:"L2 · Helix seed in band (or a kill-test to redo) and testable; the cheap-model rate is not known yet."},
+  {l:"Survived kill-test", tip:"L3 · survived our Haiku kill-test; nobody-has-it not confirmed in the last 6 h."},
+  {l:"Proven and free", tip:"L4 · survived the kill-test and nobody has it (checked < 6 h ago). Only this counts as provably better."},
+];
+const WHO = {free:["Nobody has it","ok"], taken:["Someone has it","bad"], mine:["Yours","info"], "not checked":["Not checked",""], error:["Check failed","warn"]};
+const GATE = {G1:["Not a real fix","G1 real fix: merged PR, permissive licence, repo has a test suite"],G2:["A choice, not a bug","G2 bug, not a choice"],G3:["Several symptoms","G3 one symptom"],
+  G4:["Fix in one place","G4 two places: the obvious fix is likely the whole fix"],G5:["Documented","G5 not documented: a comment or doc explains the mechanism"],G6:["Solvable without media","G6 media needed"],
+  G7:["No PR tests","G7 fair tests: the PR has no runnable tests"],G8:["Heavy environment","G8 environment"],G9:["Not free on Helix","G9 free on Helix"]};
+const TEST = {unit:["Unit-testable","ok","Tests run in our container (jsdom/unit)."],browser:["Needs a browser","warn","No runnable unit tests: a fair grader needs Playwright + Chromium."],gpu:["GPU only","bad","The bug is in GPU rendering: a fair grader needs WebGL/WebGPU output."]};
+const COST = {spike:0.25, kill:1.2, probe:5};
+const chip = (txt, cls, tip) => `<span class="chip ${cls||""}"${tip?` data-tip="${esc(tip)}"`:""}>${esc(txt)}</span>`;
+const nextChip = k => { const n = NEXT[k]||{l:k}; return chip(n.l, n.cls, n.tip); };
+const gateChip = g => { const m = GATE[g.slice(0,2)]; return chip(m?m[0]:g, "bad", m?m[1]:g); };
+const whoChip = c => c.who ? chip((WHO[c.who]||[c.who])[0], (WHO[c.who]||[])[1], (c.who_detail||"") + (c.who && c.who!=="not checked" && !c.who_fresh ? " (checked more than 6 h ago)" : "")) : "";
+const testChip = t => t ? chip(TEST[t][0], TEST[t][1], TEST[t][2]) : "";
+function proofBadge(p){ if(p==null) return `<span class="lvl faint" data-tip="Proof level is only computed for free Helix ideas.">—</span>`;
+  return `<span class="lvl l${p}" data-tip="${esc(PROOF[p].tip)}"><span class="dots">${[1,2,3,4].map(i=>`<i class="${i<=p?"on":""}"></i>`).join("")}</span>${esc(PROOF[p].l)}</span>`; }
+function seedChip(c){ if(!c.seed_txt) return ""; const b = c.seed_band;
+  return chip(`Seed ${c.seed_txt}`, b==="in"?"ok":b==="hard"?"warn":"bad", `Helix seed screening: Opus ${c.seed_txt} with media. ${b==="in"?"In the frontier band (1–2/4).":b==="hard"?"Too hard as screened: needs a fair lever.":"Too easy for the frontier band."}`); }
+const depthChips = c => (c.has_judge?chip("Diff read","",""):"") + ((c.probe_tags||[]).length?chip("Model runs","info","Probe or kill-test runs exist"):"") + (c.has_notes?chip("Notes"):"") + (c.decision?chip("you: "+c.decision, c.decision==="take"?"ok":c.decision==="skip"?"bad":"warn"):"");
+const title = c => c.pr_title || c.helix_title || c.title || c.key;
+const verdictCls = v => ({keep:"ok", watch:"warn", doubt:"bad", "consider dropping":"bad"}[v]||"");
+const firstUp = s => s ? s[0].toUpperCase() + s.slice(1) : s;
+
+/* ------------------------------------------------ header: queue age, spend, running jobs */
+let STATE = {spent:0, budget:3, jobs:[], snap:null, catalogue:[]};
+async function loadStats(){
+  const [sn, j] = await Promise.allSettled([api("/api/snapshot"), api("/api/jobs")]);
+  if(sn.status==="fulfilled"){ const s = STATE.snap = sn.value;
+    const age = s.age_min==null ? "never" : s.age_min<60 ? s.age_min+" min" : Math.round(s.age_min/60)+" h";
+    $("#psync").className = "pill " + (s.stale?"warn":"ok"); $("#psync").innerHTML = `<i></i>queue <b>${s.queue} ideas · ${esc(age)}</b>`;
+    $("#nmine").textContent = (s.tasks||[]).length || ""; }
+  else { $("#psync").className = "pill bad"; $("#psync").innerHTML = `<i></i><b>queue unknown</b>`; }
+  if(j.status==="fulfilled"){ const x = j.value; STATE.spent = x.spent; STATE.budget = x.budget; STATE.jobs = x.jobs; STATE.catalogue = x.catalogue;
+    x.catalogue.forEach(k => { if(k.cost) COST[k.kind] = k.cost; });
+    const f = x.spent / x.budget; $("#pspend").className = "pill " + (f>=1?"bad":f>=0.8?"warn":"ok"); $("#pspend").innerHTML = `<i></i><b>$${x.spent.toFixed(2)} / $${x.budget.toFixed(0)}</b>`;
+    const act = x.jobs.filter(z=>["running","queued"].includes(z.status));
+    $("#prun").className = "pill" + (act.length?" run":""); $("#prun").innerHTML = act.length ? `<i></i><b>${act.length}</b> running · ${esc(act[0].label)}${act[0].key?" "+esc(act[0].key.split("/").pop()):""}` : `<i></i><b>0</b> running`; }
+}
+setInterval(() => { if(!document.hidden) loadStats().catch(()=>{}); }, 15000);
+let THEME = localStorage.getItem("scout-theme") || "auto";
+function applyTheme(){ const dark = THEME==="dark" || (THEME==="auto" && matchMedia("(prefers-color-scheme: dark)").matches);
+  document.documentElement.dataset.theme = dark?"dark":"light"; $("#theme").textContent = "◐ " + THEME; }
+$("#theme").onclick = () => { THEME = {auto:"light", light:"dark", dark:"auto"}[THEME]; localStorage.setItem("scout-theme", THEME); applyTheme(); };
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme); applyTheme();
+
+/* ------------------------------------------------ routing (old URLs keep working) */
+let NAV = 0, RUNTIMER = null, PAGE = "";
+const LEGACY = {inbox:"cands", helix:"home", run:"runs", activity:"library/activity", knowledge:"library/gates", examples:"library/examples", calibration:"library/calibration"};
+function route(){
+  let h = location.hash.replace(/^#\/?/,"") || "home";
+  const [p0, ...rest] = h.split("/");
+  if(LEGACY[p0]){ location.replace("#/" + LEGACY[p0] + (rest.length?"/"+rest.join("/"):"")); return; }
+  const page = p0.split("?")[0], arg = decodeURIComponent(rest.join("/"));
+  const my = ++NAV; if(RUNTIMER){ clearInterval(RUNTIMER); RUNTIMER = null; } $("#main").onclick = null;
+  document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("on", a.dataset.p === (page==="c"?"cands":page)));
+  const fn = {home:pageHome, cands:pageCands, c:pageCands, mine:pageMine, runs:pageRuns, library:pageLibrary, sync:pageSync}[page] || pageHome;
+  if(!(page==="c"||page==="cands") || PAGE!=="cands") $("#main").innerHTML = `<div class="page"><div class="pagein">${skel(1)}${loadingCard("Loading…")}</div></div>`;
+  PAGE = (page==="c"||page==="cands") ? "cands" : page;
+  Promise.resolve(fn(page==="c" ? {key:arg} : {arg, query:h.split("?")[1]||""}, () => my===NAV)).catch(e => { if(my===NAV) $("#main").innerHTML = `<div class="page"><div class="pagein">${errorHtml("this page", e, "route()")}</div></div>`; });
+}
+addEventListener("hashchange", route);
+
+/* ------------------------------------------------ Home: what to take now */
+function takeNowCard(s, opts={}){
+  if(!s) return "";
+  const rows = (s.candidates||[]).filter(c=>c.proof>=1).slice(0, opts.n||4);
+  const proven = (s.take_now||[]);
+  return `<div class="card"><h3>1 · Anything worth taking now? <a class="small" href="#/cands/take">Take-now view →</a></h3>
+    ${s.stale?`<div class="banner">⚠ The queue snapshot is ${s.age_min==null?"missing":esc(ago(s.synced_at))}: “nobody has it” may be out of date. <a class="btn sm" href="#/runs">Sync from Helix</a></div>`:""}
+    ${proven.length?`<div style="display:flex;gap:10px;align-items:flex-start;margin-bottom:10px">${chip("Yes","ok")}<div class="small"><b>${proven.length}</b> proven and free: ${proven.map(k=>`<a href="#/c/${enc(k)}">${esc(k)}</a>`).join(", ")}. Open slots ${s.open_slots} of ${s.max_open}. Claiming is your click on Helix.</div></div>`
+      : `<div style="display:flex;gap:10px;align-items:flex-start;margin-bottom:10px">${chip("No")}<div class="small">Nothing is <b data-tip="${esc(PROOF[4].tip)}">proven and free</b> yet${rows.length?`. Closest ${rows.length}, with the missing step:`:"."}</div></div>`}
+    ${rows.length?`<table class="t">${rows.map(c=>{ const job = /kill-test/i.test(c.proof_missing||"") ? "kill" : null;
+      return `<tr class="click" data-k="${esc(c.key)}"><td style="width:170px">${proofBadge(c.proof)}</td>
+        <td><b>${esc(c.key)}</b><div class="small muted">${esc(c.title)}</div><div class="chips" style="margin-top:3px">${whoChip(c)}${testChip(c.testability)}<span class="small muted" data-tip="Outlook 0–100: evidence the task can reach the band with fair tests.">outlook ${c.outlook}</span></div>
+        <div class="small muted" style="margin-top:2px">Missing: ${esc(c.proof_missing||"—")}</div></td>
+        <td style="text-align:right;width:150px">${job?`<button class="btn sm pri" data-job="${job}" data-key="${esc(c.key)}">Kill-test <span class="c">~$${COST.kill.toFixed(2)}</span></button><div class="actmsg"></div>`:""}</td></tr>`; }).join("")}</table>`:""}
+    <div class="small muted" style="margin-top:8px">Scout only reads Helix. Claiming, creating and dropping are your clicks there.</div></div>`;
+}
+const snapCard = takeNowCard;   // pageSync shows it after a sync
+async function pageHome(_, alive){
+  const [sn, mt, jb, hx, cs] = await Promise.allSettled([api("/api/snapshot"), api("/api/mytasks"), api("/api/jobs"), api("/api/helix", {timeout:60000}), api("/api/candidates")]);
+  if(!alive()) return;
+  const v = r => r.status==="fulfilled" ? r.value : null;
+  const s = v(sn), m = v(mt), j = v(jb), h = v(hx), C = v(cs) || [];
+  if(j){ STATE.spent = j.spent; STATE.budget = j.budget; }
+  const yest = new Date(Date.now()-864e5).toLocaleDateString("sv");
+  const fresh = C.filter(c=>c.source==="helix-idea" && (c.idea_created||"") >= yest).sort((a,b)=>(b.proof??-1)-(a.proof??-1) || b.score-a.score);
+  const mineKeys = new Set(((m||{}).tasks||[]).map(t=>t.key));
+  const act = j ? j.jobs.filter(z=>["running","queued"].includes(z.status)) : [];
+  const left = Math.max(0, STATE.budget - STATE.spent), f = STATE.spent / STATE.budget;
+  $("#main").innerHTML = `<div class="page" id="homep"><div class="pagein">
+    <h1>What to take now</h1><p class="lead">Answered from the last Helix sync, the kill-tests and your task folders.</p>
+    <div class="grid g4" style="margin-bottom:14px">
+      ${s?`<a class="stat ${s.stale?"warn":""}" href="#/runs"><div class="l">Helix queue</div><div class="v">${s.queue} ideas</div><div class="s">synced ${esc(ago(s.synced_at))}${s.stale?" · <b class=wrn>stale: sync first</b>":" · fresh"}</div></a>`:`<div class="stat bad"><div class="l">Helix queue</div><div class="v">?</div><div class="s">${esc(sn.reason&&sn.reason.message)}</div></div>`}
+      ${s?`<a class="stat" href="#/mine"><div class="l">Open task slots</div><div class="v">${s.open_slots} of ${s.max_open}</div><div class="s">${s.tasks.length} task(s) open (in review not counted)</div></a>`:`<div class="stat"></div>`}
+      <a class="stat ${f>=1?"bad":f>=0.8?"warn":""}" href="#/runs"><div class="l">Spent today</div><div class="v">$${STATE.spent.toFixed(2)} <span class="small muted">of $${STATE.budget.toFixed(0)}</span></div><div class="bar ${f>=1?"bad":f>=0.8?"warn":""}"><i style="width:${Math.min(100,f*100)}%"></i></div><div class="s">$${left.toFixed(2)} left${left<COST.kill?`: a kill-test (~$${COST.kill.toFixed(2)}) will ask first`:""}</div></a>
+      <a class="stat" href="#/runs"><div class="l">Running now</div><div class="v">${act.length?act.length+" job(s)":"nothing"}</div><div class="s">${act.length?esc(act.map(x=>x.label+(x.key?" · "+x.key:"")).join(", ")):j&&j.jobs[0]?`last: ${esc(j.jobs[0].label)}${j.jobs[0].key?" · "+esc(j.jobs[0].key):""} · ${esc(j.jobs[0].status)}`:""}</div></a>
+    </div>
+    <div class="grid g2"><div>
+      ${s?takeNowCard(s):errorHtml("the queue snapshot", sn.reason, "route()")}
+      <div class="card"><h3>New in the queue since yesterday <span class="muted small">${fresh.length}</span></h3>
+        ${cs.status!=="fulfilled"?errorHtml("candidates", cs.reason, "route()"):fresh.length?`<table class="t">${fresh.slice(0,8).map(c=>`<tr class="click" data-k="${esc(c.key)}"><td style="width:150px">${nextChip(c.next_kind)}</td><td>${esc(title(c))}<div class="small muted">${esc(c.key)} · added ${esc(c.idea_created)}</div></td><td style="text-align:right">${seedChip(c)}</td></tr>`).join("")}</table>${fresh.length>8?`<div class="small" style="margin-top:6px"><a href="#/cands/all">all ${fresh.length} →</a></div>`:""}`:`<div class="muted small">No new ideas since yesterday.</div>`}</div>
+    </div><div>
+      <div class="card"><h3>2 · My tasks <a class="small" href="#/mine">Keep or drop →</a></h3>
+        ${!m?errorHtml("your tasks", mt.reason, "route()"):m.tasks.length?m.tasks.map(t=>`<div class="click" data-k="${esc(t.key)}" style="padding:8px 0;border-bottom:1px solid var(--line);cursor:pointer">
+          <div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(t.key)}</b>${chip(t.verdict, verdictCls(t.verdict), "Advice only: "+t.why)}</div>
+          <div class="small muted">${esc(t.title)}</div><div class="small">outlook <b>${t.outlook}</b> · ${esc(t.progress_label)}</div></div>`).join("")
+          + `<div class="small muted" style="margin-top:8px">${m.open_slots} slot(s) free. ${m.tasks.some(t=>(t.challengers||[]).length)?"A free idea beats one of your tasks: see My tasks.":`No free idea beats a task by ${m.margin}+ points, so no swap is suggested.`}</div>`
+          : `<div class="muted small">No open Helix tasks recorded in the notes.</div>`}</div>
+      <div class="card"><h3>Left the queue <span class="muted small">claimed or withdrawn</span></h3>
+        ${!h?errorHtml("the Helix queue", hx.reason, "route()"):h.gone.length?h.gone.slice(0,6).map(g=>`<div class="small" style="padding:4px 0;border-bottom:1px dashed var(--line)"><span class="muted">${esc(String(g.when).slice(5))}</span> ${g.pr!=="?"?`<a href="#/c/${enc(g.pr)}">${esc(g.pr)}</a>`:esc(g.id)}${mineKeys.has(g.pr)?" "+chip("yours: you claimed it","info"):""}</div>`).join(""):`<div class="muted small">None recorded yet.</div>`}</div>
+    </div></div></div></div>`;
+  wireJobs($("#homep"));
+  $("#homep").addEventListener("click", e => { const r = e.target.closest("[data-k]"); if(r && !e.target.closest("button,a")) location.hash = "#/c/"+enc(r.dataset.k); });
+}
+function wireJobs(root){
+  root.addEventListener("click", e => { const b = e.target.closest("[data-job]"); if(!b) return; e.stopPropagation();
+    const msg = b.parentElement.querySelector(".actmsg") || $("#actmsg"); runJob(b.dataset.job, b.dataset.key || null, msg, b.dataset.helixwarn==="1"); });
+}
+
+/* ------------------------------------------------ Candidates: saved views + filters (state in the URL) */
+const isFree = c => (c.helix_state||"").startsWith("in the queue");
+const VIEWS = [
+  {id:"take", l:"Take now", d:"Free on Helix with real evidence, strongest proof first. Look here before claiming.", f:c=>c.proof>=2, sort:"proof"},
+  {id:"kill", l:"Needs a kill-test", d:"Evidence or a diff read exists; 4 Haiku runs (~$1.20) decide whether it is too easy for cheap models.", f:c=>c.next_kind==="kill", sort:"proof"},
+  {id:"spike", l:"Needs a diff read", d:"Passed the free screen; a spike (~$0.25) reads the diff and builds the test environment. Also: runs to read, probes due.", f:c=>["spike","screen","read","probe"].includes(c.next_kind), sort:"score"},
+  {id:"check", l:"Maybe claimed", d:"Left the Helix queue. Check existing work on Helix before spending anything.", f:c=>c.next_kind==="check", sort:"score"},
+  {id:"mine", l:"Mine", d:"Your Helix tasks, and the ones with Helix review.", f:c=>["mine","review"].includes(c.next_kind), sort:"score"},
+  {id:"blocked", l:"Blocked", d:"No test environment the tools can build yet.", f:c=>c.next_kind==="blocked", sort:"score"},
+  {id:"done", l:"Done", d:"Rejected or finished, each with its reason.", f:c=>c.next_kind==="done", sort:"new"},
+  {id:"all", l:"All", d:"Every candidate Scout knows.", f:()=>true, sort:"score"},
+];
+const FILTERS = [
+  {id:"proof", l:"Proof", opts:[[4,"Proven and free"],[3,"Survived kill-test"],[2,"Evidence, not kill-tested"],[1,"Evidence, GPU only"],[0,"No evidence"]], test:(c,v)=>v.includes(c.proof), hint:"How sure we are it can reach the band (free Helix ideas only). Codes L0–L4 in the tooltips."},
+  {id:"who", l:"Who has it", opts:[["free","Nobody has it"],["taken","Someone has it"],["not checked","Not checked"]], test:(c,v)=>c.who!=null && v.includes(c.who), hint:"From the read-only 'Check existing work' search (free Helix ideas only)."},
+  {id:"seed", l:"Helix seed", opts:[["in","In band (Opus 1–2/4)"],["hard","Too hard (0/4)"],["easy","Too easy (3–4/4)"],["none","Not screened by Helix"]], test:(c,v)=>v.includes(c.seed_band||"none"), hint:"Helix's own screening of the idea, with media. It outranks our diff reading."},
+  {id:"test", l:"Testable", opts:[["unit","Unit-testable"],["browser","Needs a browser"],["gpu","GPU only"]], test:(c,v)=>v.includes(c.testability), hint:"What a fair grader needs (free Helix ideas only)."},
+  {id:"src", l:"Source", opts:[["helix-idea","Helix idea"],["seen","GitHub (seen)"],["triage","Triage"],["spike","Spike"],["backtest","Backtest"]], test:(c,v)=>v.includes(c.source||"?")},
+  {id:"gate", l:"Failed check", opts:Object.entries(GATE).map(([g,[l]])=>[g,`${l} (${g})`]).concat([["none","No failed check"]]), test:(c,v)=>v.some(g=>g==="none"?!c.fails.length:c.fails.some(f=>f.startsWith(g))), hint:"Mechanical gates G1–G9. A failed gate counts against, but a Helix seed in band outranks G4/G7."},
+];
+const ST = {view:"take", q:"", f:{}, sort:null, sel:null};
+let ALL = null, CUR = null, CTAB = "why";
+function stateFromQuery(view, query){
+  if(view && VIEWS.some(v=>v.id===view)) ST.view = view;
+  if(query==null) return; const p = new URLSearchParams(query); ST.f = {}; ST.q = p.get("q")||""; ST.sort = p.get("sort");
+  FILTERS.forEach(f => { const v = p.get(f.id); if(v) ST.f[f.id] = v.split(",").map(x => f.opts.find(o=>String(o[0])===x)?.[0]).filter(x=>x!==undefined); });
+}
+function listUrl(){ const p = new URLSearchParams(); Object.entries(ST.f).forEach(([k,v]) => v.length && p.set(k, v.join(","))); if(ST.q) p.set("q", ST.q); if(ST.sort) p.set("sort", ST.sort);
+  const s = p.toString(); return "#/cands/" + ST.view + (s?"?"+s:""); }
+async function pageCands(a, alive){
+  const key = a.key || null;
+  if(!key && (a.arg || a.query)) stateFromQuery((a.arg||"").split("?")[0], a.query||"");
+  if(!key) ST.sel = null;
+  if(!$("#list") || !ALL){
+    $("#main").innerHTML = `<div class="split" id="split"><section class="side">
+      <div class="views" id="views"></div><div class="vdesc" id="vdesc"></div><div class="fbar" id="fbar"></div>
+      <div class="count"><span id="cnt"></span><span>sort <select id="sort"><option value="proof">strongest proof first</option><option value="score">pipeline score</option><option value="new">newest first</option><option value="repo">by repo</option></select></span></div>
+      <div class="list" id="list">${skel(6)}</div></section><section class="detailpane" id="dp"></section></div>`;
+    $("#views").onclick = e => { const b = e.target.closest("button"); if(b){ ST.view = b.dataset.v; ST.sort = null; syncUrl(); drawList(); } };
+    $("#sort").onchange = e => { ST.sort = e.target.value; syncUrl(); drawList(); };
+    $("#list").onclick = e => { const r = e.target.closest(".row"); if(r) location.hash = "#/c/"+enc(r.dataset.k); };
+    buildFilterBar();
+    try{ ALL = await api("/api/candidates"); }catch(e){ if(alive()) $("#list").innerHTML = errorHtml("candidates", e, "ALL=null;route()"); return; }
+    if(!alive()) return;
+  }
+  ST.sel = key; $("#split").classList.toggle("hassel", !!key);
+  drawList();
+  if(!key){ $("#dp").innerHTML = `<div class="empty"><b>Pick a candidate</b>Rows lead with how strong the proof is that it can reach the band. <kbd>j</kbd> <kbd>k</kbd> move · <kbd>/</kbd> search · <kbd>1</kbd>–<kbd>5</kbd> sections</div>`; return; }
+  if(!CUR || CUR.key !== key) await openCand(key, alive); else showDetail();
+}
+function syncUrl(){ if(!ST.sel) history.replaceState(null, "", listUrl()); }
+function filtered(){
+  const q = ST.q.toLowerCase();
+  return ALL.filter(c => Object.entries(ST.f).every(([id,v]) => !v.length || FILTERS.find(f=>f.id===id).test(c,v))
+    && (!q || [c.key,c.title,c.pr_title,c.helix_title,c.verdict,c.note,c.issue_title,c.next_step].join(" ").toLowerCase().includes(q)));
+}
+function buildFilterBar(){
+  $("#fbar").innerHTML = `<input id="q" placeholder="Search title, repo, reason, note   ( / )">` + FILTERS.map(f=>`<span class="fsel" data-f="${f.id}"><button></button></span>`).join("") + `<button class="btn ghost sm" id="clear">clear</button>`;
+  $("#q").value = ST.q; $("#q").oninput = e => { ST.q = e.target.value; syncUrl(); drawList(); };
+  $("#clear").onclick = () => { ST.f = {}; ST.q = ""; $("#q").value = ""; syncUrl(); drawList(); };
+  $("#fbar").addEventListener("click", e => { const s = e.target.closest(".fsel>button"); if(!s) return; const box = s.parentElement;
+    const open = box.querySelector(".menu"); document.querySelectorAll(".fsel .menu").forEach(m=>m.remove()); if(open) return;
+    const f = FILTERS.find(x=>x.id===box.dataset.f), cur = (ST.f[f.id]||[]).map(String);
+    const m = document.createElement("div"); m.className = "menu";
+    m.innerHTML = (f.hint?`<div class="hint">${esc(f.hint)}</div>`:"") + f.opts.map(([val,l])=>`<label${f.id==="proof"?` data-tip="${esc(PROOF[val].tip)}"`:""}><input type="checkbox" value="${esc(val)}" ${cur.includes(String(val))?"checked":""}>${esc(l)}<span class="ct">${ALL?ALL.filter(c=>f.test(c,[val])).length:""}</span></label>`).join("");
+    m.onclick = ev => ev.stopPropagation();
+    m.onchange = () => { ST.f[f.id] = [...m.querySelectorAll("input:checked")].map(i => f.opts.find(o=>String(o[0])===i.value)[0]); syncUrl(); drawList(); };
+    box.appendChild(m); });
+}
+document.addEventListener("click", e => { if(!e.target.closest(".fsel")) document.querySelectorAll(".fsel .menu").forEach(m=>m.remove()); if(!e.target.closest(".more")) document.querySelectorAll("details.more[open]").forEach(d=>d.open=false); });
+let VIEWLIST = [];
+function drawList(){
+  if(!ALL || !$("#list")) return;
+  const base = filtered(), v = VIEWS.find(x=>x.id===ST.view);
+  $("#views").innerHTML = VIEWS.map(x=>`<button data-v="${x.id}" class="${x.id===ST.view?"on":""}">${x.l}<b>${base.filter(x.f).length}</b></button>`).join("");
+  $("#vdesc").textContent = v.d;
+  const sort = ST.sort || v.sort; $("#sort").value = sort;
+  const L = VIEWLIST = base.filter(v.f);
+  if(sort==="proof") L.sort((a,b)=>(b.proof??-1)-(a.proof??-1) || (b.outlook??-1)-(a.outlook??-1) || b.score-a.score);
+  if(sort==="score") L.sort((a,b)=>b.score-a.score || (b.first_seen||"").localeCompare(a.first_seen||""));
+  if(sort==="new") L.sort((a,b)=>(b.idea_created||b.first_seen||"").localeCompare(a.idea_created||a.first_seen||""));
+  if(sort==="repo") L.sort((a,b)=>a.key.localeCompare(b.key));
+  FILTERS.forEach(f => { const b = $(`.fsel[data-f="${f.id}"]>button`); const val = ST.f[f.id]||[];
+    b.className = val.length?"set":""; b.textContent = val.length ? `${f.l}: ${val.map(x=>f.opts.find(o=>o[0]===x)[1]).join(", ")} ×` : `+ ${f.l}`; });
+  const filt = Object.values(ST.f).some(x=>x.length) || ST.q;
+  $("#cnt").textContent = `${L.length} shown` + (filt ? " · filtered" : "");
+  $("#list").innerHTML = L.map(c => `<div class="row ${ST.sel===c.key?"sel":""}" data-k="${esc(c.key)}">
+      <div style="min-width:0"><div class="t">${esc(title(c))}</div><div class="k">${esc(c.key)}${c.source==="helix-idea"?" · Helix idea":""}${c.n_prod?` · ${c.n_prod} prod`:""}${c.n_tests?` · ${c.n_tests} test`:""}</div></div>
+      <div class="right">${c.proof!=null?proofBadge(c.proof):nextChip(c.next_kind)}</div>
+      <div class="chips" style="grid-column:1/-1">${c.proof!=null?nextChip(c.next_kind):""}${whoChip(c)}${seedChip(c)}${testChip(c.testability)}${c.fails.map(gateChip).join("")}${depthChips(c)}</div>
+      <div class="why" title="${esc(c.next_step)}">${esc(shortWhy(c))}</div></div>`).join("")
+    || `<div class="empty"><b>Nothing here${filt?" with these filters":""}</b>${filt?`Clear a filter, or try the <a href="#/cands/all">All</a> view.`:({take:"Nothing is free with evidence right now. The next sync looks again.", kill:"No candidate waits for a kill-test.", mine:"You have no open Helix tasks."}[ST.view]||"")}</div>`;
+  const r = $(".row.sel"); if(r) r.scrollIntoView({block:"nearest"});
+}
+function shortWhy(c){ if(c.proof_missing) return "Missing: " + c.proof_missing; return (c.next_step||"").replace(/^Nothing to do: /,""); }
+function shortNext(c){ const f = c.free; if(f && f.proof_missing) return firstUp(f.proof_missing) + ".";
+  const m = (c.next_step||"").match(/Next: ([^.]+(?:\.\d+[^.]*)?)/); return m ? firstUp(m[1]) + "." : c.next_step; }
+document.addEventListener("keydown", e => {
+  if(e.target.matches("input,textarea,select") || e.metaKey || e.ctrlKey || e.altKey) return;
+  if(window.__g){ window.__g = false; const to = {h:"#/home", c:"#/cands", m:"#/mine", r:"#/runs", l:"#/library"}[e.key]; if(to){ location.hash = to; return; } }
+  if(e.key==="g"){ window.__g = true; setTimeout(()=>window.__g=false, 800); return; }
+  if(e.key==="/" && $("#q")){ e.preventDefault(); $("#q").focus(); return; }
+  if((e.key==="j"||e.key==="k") && $("#list")){ const i = VIEWLIST.findIndex(c=>c.key===ST.sel); const n = VIEWLIST[Math.max(0,Math.min(VIEWLIST.length-1, i+(e.key==="j"?1:-1)))]; if(n) location.hash = "#/c/"+enc(n.key); return; }
+  if(/^[1-5]$/.test(e.key) && $("#stabs")){ const b = document.querySelectorAll("#stabs button")[+e.key-1]; if(b) b.click(); }
+});
+
+/* ------------------------------------------------ candidate page */
+async function openCand(key, alive){
+  $("#dp").innerHTML = `<div class="cand">${skel(2)}${loadingCard("Loading the candidate…")}</div>`;
+  try{ const c = await api("/api/candidate?key="+enc(key)); if(alive && !alive()) return; CUR = c; }
+  catch(e){ $("#dp").innerHTML = `<div class="cand">${errorHtml(key, e, `openCand('${esc(key)}')`)}</div>`; return; }
+  showDetail();
+}
+function verdictOf(c){
+  const f = c.free, w = c.who ? (WHO[c.who]||[c.who])[0].toLowerCase() : "";
+  if(c.next_kind==="mine"){ const t = c.my_task; return {cls:"mine", big:`Your task · ${t?t.verdict:"in progress"}`, why: t ? `${firstUp(t.why)}. Work in it: ${t.progress_label}.` : c.next_step}; }
+  if(c.next_kind==="review") return {cls:"mine", big:"With Helix", why:c.next_step.replace(/^Task is with Helix: /,"")};
+  if(c.next_kind==="done") return {cls:"no", big:"Not worth it", why:c.next_step.replace(/^Nothing to do: /,"")};
+  if(c.next_kind==="check") return {cls:"maybe", big:"Probably claimed", why:c.next_step};
+  if(c.next_kind==="blocked") return {cls:"no", big:"Blocked", why:c.next_step};
+  if(f){
+    if(f.proof>=4) return {cls:"go", big:"Take it: proven and free", why:"Survived the kill-test and nobody has it (checked < 6 h ago). Claim it on Helix."};
+    if(f.proof===3) return {cls:"maybe", big:"Survived the kill-test", why:`${f.evidence}. Missing: ${f.proof_missing}.`};
+    if(f.proof===2) return {cls:"maybe", big:"Promising: one step from proven", why:`${firstUp(f.evidence||"evidence")}; ${w||"not checked who has it"}. Missing: ${f.proof_missing}.`};
+    if(f.proof===1) return {cls:"no", big:"Evidence, but GPU only", why:`${firstUp(f.evidence||"")}. ${f.testability_why}.`};
+    return {cls:"maybe", big:"Unproven", why:`No real evidence yet: ${f.proof_missing}.`};
+  }
+  return {cls:"maybe", big:"Unproven", why:c.next_step};
+}
+function primaryAction(c){
+  const n = NEXT[c.next_kind]||{};
+  if(n.job){ const cost = COST[n.job]||0, over = STATE.spent + cost > STATE.budget;
+    return `<div style="text-align:right"><button class="btn pri" data-job="${n.job}" data-key="${esc(c.key)}">${esc(n.btn)} <span class="c">~$${cost.toFixed(2)}</span></button>
+      ${over?`<div class="budget">$${Math.max(0,STATE.budget-STATE.spent).toFixed(2)} left today: Scout will ask before going over</div>`:""}<div class="actmsg" id="actmsg"></div></div>`; }
+  if(c.next_kind==="read") return `<button class="btn pri" onclick="CTAB='runs';showDetail()">Read the model runs</button><div class="actmsg" id="actmsg"></div>`;
+  if(c.next_kind==="check") return `<a class="btn pri" href="${HELIX_CHECK}" target="_blank" rel="noopener" data-tip="Read-only search on Helix. Claiming stays your click there.">Check existing work on Helix ↗</a><div class="actmsg" id="actmsg"></div>`;
+  if(c.next_kind==="mine") return `<a class="btn pri" href="#/mine">Open in My tasks</a><div class="actmsg" id="actmsg"></div>`;
+  if(c.next_kind==="screen") return `<button class="btn pri" onclick="rescreen()">Run the screen <span class="c">free</span></button><div class="actmsg" id="actmsg"></div>`;
+  return `<div class="actmsg" id="actmsg"></div>`;
+}
+const HELIX_CHECK = CFG.helix_origin+"/pipelines/"+CFG.pipeline+"/tasks/check";
+async function rescreen(){ const k = CUR.key; $("#actmsg").textContent = "screening (5–10 s, no tokens)…"; try{ await api("/api/screen?key="+enc(k)); await reloadAll(); }catch(e){ $("#actmsg").innerHTML = `<span class="neg">${esc(e.message)}</span>`; } }
+function showDetail(){
+  const c = CUR; if(!c || !$("#dp")) return;
+  const f = c.free || {}; Object.assign(c, {proof:f.proof, who:f.who, who_detail:f.who_detail, who_fresh:f.who_fresh, testability:f.testability});
+  const v = verdictOf(c), s = c.screen || {};
+  const tabs = [["why","Why yes / why not"],["diff","Diff & tests"],["runs",`Model runs${Object.keys(c.probes||{}).length?" ("+Object.keys(c.probes).length+")":""}`],["notes",`Notes & history${(c.notes||[]).length?" ("+c.notes.length+")":""}`],["decide","My decision"]];
+  const outlook = f.outlook ?? (c.my_task||{}).outlook ?? (c.vs_mine||{}).outlook;
+  const whoTxt = c.who ? (WHO[c.who]||[c.who])[0] : c.next_kind==="mine" ? "You" : c.helix_state ? (c.helix_state.startsWith("in the queue") ? "In the queue" : "Left the queue") : "Not a Helix idea";
+  $("#dp").innerHTML = `<div class="cand">
+    <div class="crumbs"><a class="back" href="${listUrl()}">← list · </a>${esc(c.key)} · ${c.source==="helix-idea"?"Helix idea":"source "+esc(c.source||"?")}${c.idea_created?" · added "+esc(c.idea_created):""} · first seen ${esc((c.first_seen||"").slice(0,10))}${c.licence?" · "+esc(c.licence):""}${c.repo_mb?" · "+esc(c.repo_mb)+" MB":""}
+      · <a href="${esc(c.url)}" target="_blank" rel="noopener">GitHub PR ↗</a>${(s.issues||[]).map(i=>` · <a href="https://github.com/${esc(c.repo)}/issues/${i.number}" target="_blank" rel="noopener">issue #${i.number} ↗</a>`).join("")}
+      · <a href="${HELIX_CHECK}" target="_blank" rel="noopener" data-tip="Opens Helix in a new tab (read-only search). Claiming and dropping are your clicks there.">Helix · Check existing work ↗</a></div>
+    <h2>${esc(title(c))}</h2>${c.helix_title&&c.pr_title?`<div class="small muted">Helix idea: ${esc(c.helix_title)}</div>`:""}
+    <div class="strip">
+      <div class="verdict ${v.cls}"><div class="big">${esc(v.big)}</div><div class="why">${esc(v.why)}</div></div>
+      ${(c.conflicts||[]).map(x=>`<div class="conflict ${/kill-test/.test(x)?"":"soft"}">⚠ <b>Evidence disagrees:</b> ${esc(x)}</div>`).join("")}
+      <div class="facts">
+        <div><div class="l">Proof</div><div class="v">${proofBadge(c.proof)}</div><div class="s">${esc(f.proof_label||(c.next_kind==="mine"?"your task":"only for free Helix ideas"))}</div></div>
+        <div><div class="l">Who has it</div><div class="v ${c.who==="free"?"pos":c.who==="taken"?"neg":""}">${esc(whoTxt)}</div><div class="s">${esc(c.who_detail || (c.helix_state||"").replace(/^in the queue \([^)]*\)\s*·?\s*/,"").slice(0,90))}${c.who&&c.who!=="not checked"&&!c.who_fresh?" (old check)":""}</div></div>
+        <div data-tip="Outlook 0–100: evidence the task can reach the band (frontier 1–2/4, cheap ≤1/4) with fair tests. Pipeline score: the older ranker number, kept for the triage views."><div class="l">Outlook</div><div class="v">${outlook??"—"}${outlook!=null?'<span class="small muted"> /100</span>':""}</div><div class="s">pipeline score ${c.score}</div></div>
+        <div><div class="l">Helix seed</div><div class="v ${c.seed_band==="in"?"pos":c.seed_band==="hard"?"wrn":c.seed_band?"neg":""}">${c.seed_txt?`Opus ${esc(c.seed_txt)}`:"—"}</div><div class="s">${c.seed_band==="in"?"in band, with media":c.seed_band==="hard"?"too hard as screened":c.seed_band?"too easy for frontier":"not screened by Helix"}${c.seed&&c.seed.without_n?` · ${c.seed.without_media}/${c.seed.without_n} without media`:""}</div></div>
+        <div><div class="l">Testable</div><div class="v">${c.testability?esc(TEST[c.testability][0]):c.n_tests?"PR has tests":"—"}</div><div class="s">${c.n_prod} prod file(s) · ${c.n_tests} test file(s)</div></div>
+      </div>
+      <div class="nextrow"><div class="txt"><b>Next step</b>${esc(shortNext(c))}<details class="small muted"><summary>why this step</summary>${esc(c.next_step)}</details></div>
+        ${primaryAction(c)}
+        <details class="more"><summary class="btn ghost sm">More actions ▾</summary><div class="menu">
+          ${["spike","kill","probe"].map(k=>`<button class="btn sm" data-job="${k}" data-key="${esc(c.key)}" data-helixwarn="${c.next_kind==="check"?1:0}">${esc(NEXT[k].btn)} <span class="c">~$${(COST[k]||0).toFixed(2)}</span></button>`).join("")}
+          <button class="btn sm" onclick="rescreen()">Re-run the screen <span class="c">free</span></button>
+          <button class="btn sm" onclick="api('/api/diff?refresh=1&key='+enc(CUR.key)).then(()=>{CTAB='diff';showDetail()})">Re-fetch the diff</button></div></details></div>
+    </div>
+    <div class="stabs" id="stabs">${tabs.map(([t,l])=>`<button data-t="${t}" class="${CTAB===t?"on":""}">${l}</button>`).join("")}</div>
+    <div id="tab"></div></div>`;
+  $("#stabs").onclick = e => { const b = e.target.closest("button"); if(b){ CTAB = b.dataset.t; showDetail(); } };
+  wireJobs($(".strip"));
+  jobStatusFor(c.key);
+  ({why:tabWhy, diff:tabDiff, runs:tabRuns, notes:tabNotes, decide:tabDecide})[CTAB]();
+}
+
+const DROP_REASONS = ["Releasing this task to work on another idea with stronger evidence; I have not started authoring it.",
+  "After investigation I don't see a fair way to grade it (the behaviour needs a real GPU/browser render and the PR has no tests).",
+  "I could not find a fair lever to bring it into the target difficulty band with media and tests.",
+  "The environment/test setup is too heavy for the time limit.",
+  "Personal capacity: I can't give it the time it needs right now."];
+const liPart = p => `<li><span class="p ${p[0]>0?"pos":p[0]<0?"neg":"faint"}">${p[0]>0?"+":""}${p[0]||"·"}</span><span>${esc(p[1]).replace(/\b(G\d)\b/g,'<a href="#/library/gates/$1">$1</a>')}</span></li>`;
+function forAgainst(parts, extraCon=[]){
+  const pro = parts.filter(p=>p[0]>0 && p[1]!=="base"), con = parts.filter(p=>p[0]<0 || (p[0]===0 && p[1]!=="base"));
+  return `<div class="fa"><div><div class="small pos" style="font-weight:700;margin-bottom:4px">FOR</div><ul>${pro.map(liPart).join("")||'<li class="muted">nothing yet</li>'}</ul></div>
+    <div><div class="small neg" style="font-weight:700;margin-bottom:4px">AGAINST / UNKNOWN</div><ul>${con.map(liPart).join("")}${extraCon.map(liPart).join("")||(con.length?"":'<li class="muted">nothing</li>')}</ul></div></div>`;
+}
+function swapBox(t){
+  if(!(t.verdict==="consider dropping" && (t.challengers||[]).length)) return "";
+  return `<div class="small" style="margin-top:8px"><b>To swap:</b> tell Claude <code>swap ${esc(t.key)} for ${esc(t.challengers[0])}</code>. Claude checks nobody has it, then asks you to pick a drop reason:
+    <ol style="margin:4px 0 0 18px">${DROP_REASONS.map(r=>`<li>${esc(r)}</li>`).join("")}</ol></div>`;
+}
+function mineBlock(c){
+  if(c.my_task){ const t = c.my_task;
+    return `<div class="card"><h3>Keep or drop? ${chip(t.verdict, verdictCls(t.verdict))}</h3>
+      <div class="small"><b>Outlook ${t.outlook}/100</b> · work in it: <b>${esc(t.progress_label)}</b>${(t.progress_details||[]).map(x=>` · ${esc(x)}`).join("")}</div>
+      <div style="margin-top:6px">${esc(firstUp(t.why))}.</div>
+      ${(t.challengers||[]).length?`<div class="small" style="margin-top:6px">Free and stronger: ${t.challengers.map(k=>`<a href="#/c/${enc(k)}">${esc(k)}</a>`).join(", ")}</div>`:""}${swapBox(t)}
+      <div class="small muted" style="margin-top:6px">Advice only until you say yes in chat (RUNBOOK: Swapping a task).</div></div>`; }
+  const v = c.vs_mine; if(!v) return "";
+  let why = !v.free ? "not compared with your tasks: this idea is not free on Helix or needs nothing more."
+    : !v.evidence ? "not compared with your tasks yet: no real evidence (Helix seed in band or a survived kill-test)."
+    : !(v.beats||[]).length ? `not stronger than any of your ${c.my_tasks_n||0} open task(s) by the 15-point margin.` : "";
+  if(why) return `<div class="small muted" style="margin:0 0 12px">Compared with your tasks: ${esc(why)} <a href="#/mine">My tasks</a></div>`;
+  return `<div class="card"><h3>Stronger than one of your tasks</h3><div class="small"><b>Outlook ${v.outlook}/100</b> beats: ${v.beats.map(b=>`<a href="#/c/${enc(b.key)}">${esc(b.key)}</a> (${b.outlook}, ${esc(b.progress)})`).join(", ")}</div>
+    <div class="small muted" style="margin-top:6px">If that task is not started, dropping it for this one may pay off. Check existing work on Helix first; claim and drop are your clicks.</div></div>`;
+}
+function seedCard(sd){
+  if(!sd || sd.with_media===undefined) return "";
+  const a = sd.with_media, n = sd.with_n||4, band = a>=1&&a<=2 ? "in" : a===0 ? "hard" : "easy";
+  const what = {in:"in the frontier band (target 1–2/4)", hard:"too hard as screened: needs a fair lever", easy:"too easy for the frontier band"}[band];
+  return `<div class="card seed"><h3>Helix seed screening <span class="chips">${chip(sd.kind||"seed")}${sd.media?chip(sd.media):""}</span></h3>
+    <div style="display:flex;gap:28px;align-items:baseline;flex-wrap:wrap">
+      <div><span class="seedbig band-${band}">${a}/${n}</span> <span class="muted small">${esc(sd.model||"Opus")} with media</span></div>
+      ${sd.without_n?`<div><span class="seedbig ${sd.without_media?"band-easy":"band-in"}">${sd.without_media}/${sd.without_n}</span> <span class="muted small">without media${sd.without_media?" (G6 risk)":""}</span></div>`:""}
+      <div class="small" style="flex:1;min-width:220px">${esc(firstUp(what))}. Helix's own screening of this seed; it outranks our diff reading.</div></div>
+    <div class="kv" style="margin-top:10px">
+      ${sd.root_cause?`<div>Root cause</div><div>${esc(sd.root_cause)}</div>`:""}
+      ${sd.media_shows?`<div>Media shows</div><div>${esc(sd.media_shows)}</div>`:""}
+      ${(sd.failures||[]).length?`<div>Why runs failed</div><div><ul>${sd.failures.map(f=>`<li>${esc(f)}</li>`).join("")}</ul></div>`:""}
+      ${sd.observed?`<div>Judge on a failing run</div><div>${esc(sd.observed)}</div>`:""}
+      ${sd.target?`<div>Seed asks</div><div>${esc(sd.target)}</div>`:""}
+    </div><div class="small muted" style="margin-top:6px">From the idea description (synced ${esc(sd.synced||"?")}).</div></div>`;
+}
+function fmtCauses(c){
+  const one = x => typeof x === "object" && x ? Object.values(x).filter(v=>typeof v!=="object").join(" — ") : String(x);
+  return Array.isArray(c) ? `<ol style="margin:0;padding-left:18px">${c.map(x=>`<li>${esc(one(x))}</li>`).join("")}</ol>` : esc(one(c));
+}
+let SCREENING = null;
+function tabWhy(){
+  const c = CUR, s = c.screen, j = c.judge, m = c.mech, b = c.brief || {};
+  const parts = (c.free && c.free.outlook_parts) || (c.my_task && c.my_task.parts) || c.score_parts || [];
+  const label = (c.free || c.my_task) ? "outlook reasons: what says it can or cannot reach the band" : "pipeline score reasons (no outlook: not a free Helix idea)";
+  const gateCon = (c.free || c.my_task) ? (s && s.gates || []).filter(g=>g.level==="FAIL" && !parts.some(p=>p[1].includes(g.gate.slice(0,2)+":"))).map(g=>[0, `${(GATE[g.gate.slice(0,2)]||[g.gate])[0]} (${g.gate}): ${g.text}`]) : [];
+  let h = `<div class="card"><h3>For and against <span class="muted small">${esc(label)}</span></h3>${forAgainst(parts, gateCon)}</div>`;
+  h += mineBlock(c) + seedCard(c.seed);
+  if(!s){ h += `<div class="card"><h3>Mechanical checks</h3><div class="muted small">Running screen.py on GitHub for this PR (5–10 s, no tokens)…</div>${skel(2)}</div>`;
+    if(SCREENING !== c.key){ SCREENING = c.key; api("/api/screen?key="+enc(c.key)).then(() => { if(CUR && CUR.key===c.key) reloadAll(); }).catch(()=>{}); } }
+  if(s && s.mechanical==="ERROR") h += `<div class="card"><h3>Mechanical checks · error</h3><pre>${esc(s.error||"")}</pre><button class="btn sm" style="margin-top:8px" onclick="rescreen()">Retry</button></div>`;
+  if(s && s.gates) h += `<div class="card"><h3>Mechanical checks ${chip(s.mechanical==="PASS"?"pass":"fail", s.mechanical==="PASS"?"ok":"bad", "screen.py: "+s.mechanical)} <span class="muted small">free, from screen.py</span></h3>
+    <table class="t">${s.gates.map(g=>{ const id = g.gate.slice(0,2), nm = GATE[id];
+      return `<tr><td style="width:210px"><a href="#/library/gates/${esc(id)}" data-tip="${esc(nm?nm[1]:g.gate)}">${esc(g.level==="ok"?g.gate.slice(3):nm?nm[0]:g.gate)}</a> <span class="faint small">${esc(id)}</span></td>
+        <td style="width:60px" class="${g.level==="FAIL"?"neg":g.level==="WARN"?"wrn":"pos"}"><b>${g.level==="ok"?"pass":esc(g.level.toLowerCase())}</b></td><td>${esc(g.text)}</td></tr>`; }).join("")}</table>
+    ${(s.comments||[]).length?`<details><summary>Code comments at the changed lines (G5)</summary><pre>${esc(s.comments.join("\n"))}</pre></details>`:""}</div>`;
+  h += `<div class="card"><h3>About this task <span class="chips">${(b.known||[]).map(k=>chip(k,"acc")).join("")}</span></h3><div class="kv">
+      <div>Bug</div><div>${esc(b.bug)||"—"}${b.issue?` <span class="muted">(${esc(b.issue)})</span>`:""}</div>
+      ${b.causes?`<div>Causes</div><div>${fmtCauses(b.causes)}</div>`:""}
+      ${b.obvious_fix?`<div>Obvious first fix</div><div>${esc(b.obvious_fix)}</div>`:""}
+      <div>Fix touches</div><div>${(b.prod_files||[]).map(f=>`<code>${esc(f)}</code>`).join("<br>")||"—"}</div>
+      <div>PR's own tests</div><div>${(b.pr_tests||[]).map(f=>`<code>${esc(f)}</code>`).join("<br>")||'<span class="neg">none</span>'}</div>
+      <div>Fair test</div><div>${b.fair_test?`written: <code>${esc(b.fair_test.file)}</code> · ${b.fair_test.f2p} fail-to-pass, ${b.fair_test.p2p} pass-to-pass`:b.fair_test_sketch?`sketch: ${esc(b.fair_test_sketch)}`:'<span class="muted">not written yet (the kill-test or spike writes one)</span>'}</div>
+      ${b.media?`<div>Media must show</div><div>${esc(b.media)}</div>`:""}
+      ${b.note_state?`<div>Task status</div><div>${esc(b.note_state[1])}</div>`:""}</div></div>`;
+  if(j && Object.keys(j).length) h += `<div class="card"><h3>Diff reading <span class="muted small">spike step 1 · advisory${j.verdict?" · said "+esc(j.verdict):""}</span></h3><div class="kv">
+    ${[["symptom","symptom"],["causes","causes"],["obvious first fix","obvious_first_fix"],["obvious fix leaves breakage","obvious_fix_leaves_visible_breakage"],["why","obvious_fix_reason"],["media must show","media_must_show"],["fair test sketch","fair_test_sketch"],["needs real browser","needs_real_browser"],["top risk","top_risk"],["best cut","best_cut"]]
+      .filter(([,k])=>j[k]!==undefined).map(([l,k])=>`<div>${esc(l)}</div><div>${k==="causes"?fmtCauses(j[k]):esc(typeof j[k]==="object"?JSON.stringify(j[k]):j[k])}</div>`).join("")}</div></div>`;
+  if(m && Object.keys(m).length) h += `<div class="card"><h3>Test environment <span class="muted small">spike step 2</span></h3><div class="kv">
+    <div>environment</div><div>${esc(m.verdict_env || "working")}</div><div>fail-to-pass / pass-to-pass</div><div>${esc((m.f2p||[]).length)} / ${esc(m.p2p_count ?? "?")}</div>
+    <div>node</div><div>${esc(m.node ?? "")}</div><div>tree</div><div>${esc(m.tree_mb ?? "")} MB</div></div>
+    ${(m.steps||[]).length?`<details><summary>steps</summary><pre>${esc(m.steps.join("\n"))}</pre></details>`:""}</div>`;
+  h += `<details class="card"><summary>Pipeline score details: ${c.score}/100</summary><table class="t" style="margin-top:8px">${(c.score_parts||[]).map(([p,why])=>`<tr><td>${esc(why).replace(/\b(G\d)\b/g,'<a href="#/library/gates/$1">$1</a>')}</td><td style="text-align:right;width:50px" class="${p>0?"pos":p<0?"neg":""}"><b>${p>0?"+":""}${p}</b></td></tr>`).join("")}
+    <tr><td><b>Total</b> <span class="muted small">(kept between 0 and 100)</span></td><td style="text-align:right"><b>${c.score}</b></td></tr></table>
+    <div class="small muted" style="margin-top:8px">The older ranker number. It still sorts "Needs a diff read", where proof is not known yet. Rules: <a href="#/library/gates">gates</a> · <a href="#/library/examples">accepted shapes</a></div></details>`;
+  if(s && s.body) h += `<details class="card"><summary>PR description</summary><pre style="margin-top:8px">${esc(s.body)}</pre></details>`;
+  $("#tab").innerHTML = h;
+}
+
+let DIFFMODE = "unified", DIFFPART = "prod";
+async function tabDiff(){
+  $("#tab").innerHTML = loadingCard("Fetching the diff from GitHub (first time only, can take ~10 s)…");
+  let d; try{ d = await api("/api/diff?key="+enc(CUR.key), {timeout:150000}); } catch(e){ $("#tab").innerHTML = errorHtml("the diff", e, "tabDiff()"); return; }
+  if(CTAB!=="diff") return;
+  const draw = () => {
+    $("#tab").innerHTML = `<div class="btnrow">${[["prod","Production"],["tests","Tests"],["other","Docs / other"]].map(([k,l])=>`<button data-p="${k}" class="${DIFFPART===k?"on":""}">${l} (${countFiles(d[k])})</button>`).join("")}
+      <span style="flex:1"></span>${["unified","split"].map(k=>`<button data-m="${k}" class="${DIFFMODE===k?"on":""}">${k}</button>`).join("")}</div>
+      ${CUR.brief&&CUR.brief.fair_test?`<div class="small muted" style="margin-bottom:8px">Fair test: <code>${esc(CUR.brief.fair_test.file)}</code> (in Model runs → show the test)</div>`:""}
+      <div>${renderDiff(d[DIFFPART], DIFFMODE) || `<div class="empty">${DIFFPART==="tests"?"<b>The PR has no test files</b>A fair test has to be written (G7).":"No files in this part."}</div>`}</div>`;
+    $(".btnrow").addEventListener("click", e => { const b = e.target.closest("button"); if(!b) return; if(b.dataset.p) DIFFPART = b.dataset.p; if(b.dataset.m) DIFFMODE = b.dataset.m; draw(); });
+  };
+  draw();
+}
+const countFiles = t => ((t||"").match(/^diff --git/mg)||[]).length;
+function parseDiff(text){
+  const files = []; let f = null, o = 0, n = 0;
+  for(const line of (text||"").split("\n")){
+    if(line.startsWith("diff --git")){ f = {name:(line.match(/ b\/(.+)$/)||[,line])[1], lines:[], add:0, del:0}; files.push(f); continue; }
+    if(!f || /^(index |--- |\+\+\+ |new file|deleted file|similarity|rename |old mode|new mode)/.test(line)) continue;
+    const h = line.match(/^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
+    if(h){ o = +h[1]; n = +h[2]; f.lines.push({t:"hunk", s:line}); continue; }
+    if(line.startsWith("+")){ f.lines.push({t:"add", s:line.slice(1), n:n++}); f.add++; }
+    else if(line.startsWith("-")){ f.lines.push({t:"del", s:line.slice(1), o:o++}); f.del++; }
+    else if(line.startsWith("\\")) continue;
+    else f.lines.push({t:"ctx", s:line.slice(1), o:o++, n:n++});
+  }
+  return files;
+}
+function renderDiff(text, mode){
+  return parseDiff(text).map(f => {
+    let rows;
+    if(mode==="unified") rows = `<table class="dt">${f.lines.map(l => l.t==="hunk" ? `<tr class="hunk"><td class="ln"></td><td class="ln"></td><td class="c">${esc(l.s)}</td></tr>`
+        : `<tr class="${l.t}"><td class="ln">${l.o??""}</td><td class="ln">${l.n??""}</td><td class="c">${l.t==="add"?"+":l.t==="del"?"−":" "}${esc(l.s)}</td></tr>`).join("")}</table>`;
+    else { const out = []; let dels = [], adds = [];
+      const flush = () => { for(let k=0;k<Math.max(dels.length,adds.length);k++){ const a = dels[k], b = adds[k];
+        out.push(`<tr><td class="ln">${a?a.o:""}</td><td class="c ${a?"del":""}">${a?esc(a.s):""}</td><td class="ln">${b?b.n:""}</td><td class="c ${b?"add":""}">${b?esc(b.s):""}</td></tr>`);} dels=[]; adds=[]; };
+      for(const l of f.lines){ if(l.t==="del") dels.push(l); else if(l.t==="add") adds.push(l); else { flush(); out.push(l.t==="hunk" ? `<tr class="hunk"><td colspan="4" class="c">${esc(l.s)}</td></tr>` : `<tr><td class="ln">${l.o}</td><td class="c">${esc(l.s)}</td><td class="ln">${l.n}</td><td class="c">${esc(l.s)}</td></tr>`); } }
+      flush(); rows = `<table class="dt">${out.join("")}</table>`; }
+    return `<div class="file"><div class="fh" onclick="this.nextElementSibling.hidden=!this.nextElementSibling.hidden"><span>${esc(f.name)}</span><span class="n">+${f.add} −${f.del}</span></div><div>${rows}</div></div>`;
+  }).join("");
+}
+
+const RUNKIND = {test_overspecified:["Test too strict","warn","The fair test rejects what looks like a correct fix"], true_fail:["Real miss","ok","The model really missed the bug"], infra:["Infra failure","bad",""], pass:["Pass","bad",""]};
+function tabRuns(){
+  const P = CUR.probes || {}, tags = Object.keys(P);
+  if(!tags.length){ $("#tab").innerHTML = `<div class="empty"><b>No model runs yet</b>${CUR.next_kind==="kill"?"The kill-test is the next step: 4 Haiku runs, ~$1.20.":"Runs start after the diff reading and test environment (spike)."}</div>`; return; }
+  const kr = CUR.kill_result || [];
+  $("#tab").innerHTML = tags.map(t => { const p = P[t], f = p.fair || {}, runs = p.runs || [];
+    const pass = runs.filter(r=>r.reward===1).length, cost = runs.reduce((a,r)=>a+(+r.cost||0),0);
+    const isKill = t.endsWith("kill"), incon = isKill && kr[0]==="inconclusive", easy = /too easy/i.test(p.verdict||"");
+    return `<div class="card"><h3>${esc(t==="text"?"Probe (text prompt)":t==="-short"?"Probe (one-sentence prompt)":isKill?"Kill-test (Haiku runs)":"Probe "+t)} <span class="muted small">${runs.length} run(s) · $${cost.toFixed(2)}</span></h3>
+      <div class="verdict ${easy?"no":incon?"maybe":"go"}" style="border-radius:8px;margin-bottom:10px"><div class="big">${isKill?`Haiku ${pass}/${runs.length}`:`${pass}/${runs.length} passed`}${incon?" · inconclusive":easy?" · too easy":""}</div><div class="why">${incon?esc(kr[1])+". ":""}${esc(p.verdict)}</div></div>
+      <div class="kv"><div>fair test</div><div><code>${esc(f.fair_rel||"—")}</code> · ${esc((f.f2p||[]).length)} fail-to-pass · ${esc((f.p2p||[]).length)} pass-to-pass ${p.test_path?` · <a href="#" data-file="${esc(p.test_path)}">show the test</a>`:""}</div>
+      <div>prompt the models got</div><div class="quote">${esc(f.prompt||"—")}</div></div>
+      ${runs.length?`<table class="t runs" style="margin-top:12px"><tr><th>model</th><th>result</th><th>judged as</th><th>what it missed · lever</th><th>cost</th></tr>
+        ${runs.map((r,i)=>{ const k = RUNKIND[r.kind]; return `<tr class="click" data-tag="${esc(t)}" data-i="${i}"><td>${esc(r.model)} #${esc(r.run)}</td><td class="r${r.reward}">${r.reward?"pass":"fail"}</td>
+        <td>${r.kind?(k?chip(k[0],k[1],"kind = "+r.kind+(k[2]?": "+k[2]:"")):chip(r.kind)):""}${r.why?`<div class="small muted">${esc(r.why)}</div>`:""}</td><td>${esc(r.missed||"")}${r.lever&&r.lever!=="n/a"?`<div class="small muted"><b>lever:</b> ${esc(r.lever)}</div>`:""}</td><td>$${esc(r.cost)}</td></tr>`; }).join("")}</table>
+        <div class="small muted" style="margin-top:6px">Click a run to see its patch.</div>`:""}<div class="viewer"></div></div>`; }).join("");
+  $("#tab").onclick = async e => {
+    const a = e.target.closest("[data-file]"), tr = e.target.closest("tr.click");
+    try{
+      if(a){ e.preventDefault(); const txt = await api("/api/file?path="+enc(a.dataset.file)); a.closest(".card").querySelector(".viewer").innerHTML = `<h3 style="margin-top:14px">Fair test</h3><pre class="quote">${esc(txt)}</pre>`; }
+      if(tr){ const r = P[tr.dataset.tag].runs[+tr.dataset.i], v = tr.closest(".card").querySelector(".viewer");
+        if(!r.patch_path){ v.innerHTML = `<div class="muted" style="margin-top:10px">No patch saved for this run.</div>`; return; }
+        const txt = await api("/api/file?path="+enc(r.patch_path));
+        v.innerHTML = `<h3 style="margin-top:14px">Patch · ${esc(r.model)} #${esc(r.run)}</h3>${r.patch_note?`<div class="small muted">${esc(r.patch_note)}</div>`:""}${renderDiff(txt,"unified")||'<div class="muted">empty patch</div>'}`; }
+    }catch(err){ (e.target.closest(".card").querySelector(".viewer")||$("#tab")).insertAdjacentHTML("afterbegin", errorHtml("the file", err)); }
+  };
+}
+
+function tabNotes(){
+  const N = CUR.notes || [], hist = CUR.history || [], ev = CUR.events || [];
+  $("#tab").innerHTML = `${N.length?`<div class="btnrow">${N.map((n,i)=>`<button data-i="${i}">${esc(n.name)}</button>`).join("")}</div>`:""}
+    <div class="card"><h3>Status lines from the task notes</h3>${N.flatMap(n=>(n.status||[]).map(l=>`<div class="small" style="padding:4px 0;border-bottom:1px dashed var(--line)">${esc(l)} <span class="muted">· ${esc(n.name)}</span></div>`)).join("")||'<span class="muted small">No task notes for this PR in the notes folder.</span>'}</div><div id="notebody"></div>
+    <div class="card"><h3>Verdicts given so far <span class="muted small">seen.txt and triage reports</span></h3>${hist.length?`<table class="t"><tr><th>date</th><th>where</th><th>verdict and reason</th></tr>${hist.slice().reverse().map(x=>`<tr><td style="width:96px">${esc(x.date)}</td><td>${esc(x.src?x.src+" · "+x.title:x.title)}${x.what?`<div class="small muted">${esc(x.what)}</div>`:""}</td><td>${esc(x.verdict)}</td></tr>`).join("")}</table>`:`<div class="muted small">none</div>`}</div>
+    <div class="card"><h3>Events in Scout</h3>${ev.length?`<table class="t">${ev.map(x=>`<tr><td style="width:150px">${esc(x.ts)}</td><td style="width:90px">${esc(x.kind)}</td><td>${esc(x.text)}</td></tr>`).join("")}</table>`:`<div class="muted small">none</div>`}</div>`;
+  const br = $(".btnrow"); if(br) br.onclick = async e => { const b = e.target.closest("button"); if(!b) return;
+    document.querySelectorAll(".btnrow button").forEach(x=>x.classList.toggle("on", x===b));
+    $("#notebody").innerHTML = loadingCard("Loading the note…");
+    try{ const txt = await api("/api/file?path="+enc(N[+b.dataset.i].file)); $("#notebody").innerHTML = `<div class="card">${md(txt)}</div>`; }catch(err){ $("#notebody").innerHTML = errorHtml("the note", err); } };
+}
+
+function tabDecide(){
+  const c = CUR;
+  $("#tab").innerHTML = `<div class="card"><h3>My decision <span class="muted small">saved in Scout and in triage/seen.txt · claiming stays on Helix, by hand</span></h3><div style="display:flex;gap:8px;flex-wrap:wrap" id="decs">
+      ${["take","watch","skip"].map(d=>`<button data-d="${d}" class="btn d-${d} ${c.decision===d?"on":""}">${d}</button>`).join("")}<button data-d="" class="btn ghost">clear</button></div></div>
+    <div class="card"><h3>Notes</h3><textarea id="note" placeholder="Why, lever ideas, what to check">${esc(c.note||"")}</textarea>
+      <div style="margin-top:8px;display:flex;gap:8px;align-items:center"><button class="btn" id="savenote">Save note</button><span id="saved" class="small muted"></span></div></div>`;
+  $("#decs").onclick = async e => { const b = e.target.closest("button[data-d]"); if(!b) return;
+    try{ await POST("/api/decision", {key:c.key, decision:b.dataset.d}); await reloadAll(); }catch(err){ $("#saved").textContent = err.message; } };
+  $("#savenote").onclick = async () => { try{ await POST("/api/decision", {key:c.key, note:$("#note").value}); $("#saved").textContent = "Saved"; }catch(err){ $("#saved").innerHTML = `<span class="neg">${esc(err.message)}</span>`; } };
+}
+async function reloadAll(){ const k = CUR.key; try{ ALL = await api("/api/candidates"); }catch(e){} drawList(); await openCand(k); }
+
+/* ------------------------------------------------ jobs */
+async function runJob(kind, key, msgEl, helixWarn){
+  if(helixWarn && !confirm("This idea left the Helix queue (probably claimed). Run anyway?")) return;
+  const say = t => { if(msgEl) msgEl.innerHTML = t; };
+  say(`<span class="muted">queuing…</span>`);
+  try{
+    const r = await POST("/api/run", {kind, key});
+    say(`queued: <a href="#/runs">${esc(kind)}</a>${r.queued_behind>0?` (behind ${r.queued_behind})`:""}`);
+  }catch(e){
+    if(/daily budget/.test(e.message) && confirm(e.message + "\n\nRun it anyway?")){
+      try{ await POST("/api/run", {kind, key, force:true}); say(`queued over budget: <a href="#/runs">${esc(kind)}</a>`); }catch(e2){ say(`<span class="neg">${esc(e2.message)}</span>`); }
+    } else say(`<span class="neg">${esc(e.message)}</span>`);
+  }
+  loadStats().catch(()=>{});
+}
+async function jobStatusFor(key){
+  try{ const j = await api("/api/jobs"); const mine = j.jobs.filter(x=>x.key===key && ["queued","running"].includes(x.status));
+    if(mine.length && $("#actmsg")) $("#actmsg").innerHTML = mine.map(x=>`<span class="st-${x.status}">${esc(x.label)} ${x.status}</span>`).join(" · ") + ` · <a href="#/runs">Runs</a>`;
+  }catch(e){}
+}
+
+/* ------------------------------------------------ My tasks */
+async function pageMine(_, alive){
+  const m = await api("/api/mytasks"); if(!alive()) return;
+  const details = await Promise.all(m.tasks.map(t => api("/api/candidate?key="+enc(t.key)).catch(()=>null))); if(!alive()) return;
+  $("#main").innerHTML = `<div class="page"><div class="pagein"><h1>My tasks</h1><p class="lead">Keep or drop? Weakest first. Advice only: a drop is your click on Helix, after you say yes in chat.</p>
+    <div class="grid g4" style="margin-bottom:14px"><div class="stat"><div class="l">Open tasks</div><div class="v">${m.tasks.length} of ${m.max_open}</div><div class="s">in review not counted</div></div>
+      <div class="stat"><div class="l">Free slot(s)</div><div class="v">${m.open_slots}</div></div>
+      <div class="stat"><div class="l">Proven and free</div><div class="v">${m.take_now.length||"none"}</div><div class="s">${m.take_now.map(esc).join(", ")||"would justify a swap"}</div></div>
+      <div class="stat"><div class="l">Swap margin</div><div class="v">+${m.margin}</div><div class="s">outlook points a free idea must beat a task by</div></div></div>
+    ${m.tasks.length?m.tasks.map((t,i)=>{ const d = details[i]; return `<div class="card"><h3><span><a href="#/c/${enc(t.key)}">${esc(t.key)}</a> <span class="muted small">${esc(t.title)}</span></span>${chip(t.verdict.toUpperCase(), verdictCls(t.verdict), "Advice only")}</h3>
+      ${(d&&d.conflicts||[]).map(x=>`<div class="banner ${/kill-test/.test(x)?"err":""}" style="margin-bottom:10px;display:block">⚠ <b>Evidence disagrees:</b> ${esc(x)}</div>`).join("")}
+      <div class="grid g2"><div><div class="small"><b>Why ${esc(t.verdict)}:</b> ${esc(t.why)}.</div>
+        <div class="fa" style="grid-template-columns:1fr;margin-top:8px"><ul>${t.parts.filter(p=>p[1]!=="base").map(liPart).join("")}</ul></div>${swapBox(t)}</div>
+      <div><div class="small muted">Outlook</div><div style="font-size:26px;font-weight:700">${t.outlook}<span class="small muted">/100</span></div><div class="bar"><i style="width:${t.outlook}%"></i></div>
+        <div class="small" style="margin-top:10px"><b>Work in it:</b> ${esc(t.progress_label)}</div>${(t.progress_details||[]).map(x=>`<div class="small muted">${esc(x.length>160?x.slice(0,160)+"…":x)}</div>`).join("")}
+        <div class="small" style="margin-top:8px"><b>Stronger free ideas:</b> ${(t.challengers||[]).length?t.challengers.map(k=>`<a href="#/c/${enc(k)}">${esc(k)}</a>`).join(", "):`none (needs “proven and free” and +${m.margin} outlook)`}</div></div></div></div>`; }).join("")
+      : `<div class="empty"><b>No open Helix tasks</b>Tasks you create or claim show up here once their notes say so.</div>`}
+    <div class="card"><h3>Free ideas with evidence <a class="small" href="#/cands/take">Take-now view →</a></h3>
+      <table class="t"><tr><th style="width:190px">proof</th><th>idea</th><th style="width:60px">outlook</th><th>missing step</th></tr>${m.challengers.filter(f=>f.proof>=1).slice(0,8).map(f=>`<tr class="click" data-k="${esc(f.key)}"><td>${proofBadge(f.proof)}</td><td><a href="#/c/${enc(f.key)}">${esc(f.key)}</a><div class="small muted">${esc(f.title)}</div></td><td>${f.outlook}</td><td class="small muted">${esc(f.proof_missing)}</td></tr>`).join("")}</table></div>
+  </div></div>`;
+  $("#main").onclick = e => { const r = e.target.closest("tr[data-k]"); if(r && !e.target.closest("a")) location.hash = "#/c/"+enc(r.dataset.k); };
+}
+
+/* ------------------------------------------------ Runs: jobs, spend, Helix sync, searches */
+const HELIX_IDEAS = CFG.helix_origin+"/pipelines/"+CFG.pipeline+"/ideas"+(CFG.domain?"?domain="+encodeURIComponent(CFG.domain).replace(/%20/g,"+"):"");
+function bookmarklet(){
+  const code = `(async()=>{const S='${location.origin}';const w=window.open(S+'/#/sync','scout-sync');if(!w){alert('Scout: allow pop-ups for ${new URL(CFG.helix_origin).host}');return}
+const P='${CFG.pipeline}';let a=[],c=null,p=0;
+do{const r=await fetch('${CFG.helix_api}/api/v1/pipelines/'+P+'/ideas?view=expert_catalog&page_size=50'+(c?'&cursor='+encodeURIComponent(c):''),{credentials:'include'});
+if(!r.ok){w.close();alert('Scout: Helix answered '+r.status+' (open the Ideas page first, signed in)');return}
+const j=await r.json();a=a.concat(j.data.ideas);c=j.data.next_cursor;p++}while(c&&p<20);
+const pr=i=>{const t=((i.brief&&i.brief.reference_links)||[]).map(x=>x.url).concat([i.description||'']).join(' ');const m=t.match(/github\\.com\\/([\\w.-]+\\/[\\w.-]+)\\/pull\\/(\\d+)/);return m?m[1]+'#'+m[2]:'?'};
+const rows=a.map(i=>({id:i.idea_id.slice(-8),pr:pr(i),drops:i.drop_count,created:(i.created_at||'').slice(0,10),available:i.available_at||'',title:String(i.title||'').slice(0,200),desc:String(i.description||'').slice(0,8000)}));
+let n=0;const t=setInterval(()=>{w.postMessage({scoutSync:rows},S);if(++n>40)clearInterval(t)},400);
+const chk=async items=>{const out=[];for(const k of items){const m=k.match(/^[\\w.-]+\\/([\\w.-]+)#(\\d+)$/);if(!m)continue;const repo=m[1].toLowerCase(),n=m[2];let ms=[];
+for(const q of [repo+'-pr'+n,repo+'-'+n]){const r=await fetch('${CFG.helix_api}/api/v1/pipelines/'+P+'/duplication/check',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({title_search:{query:q,scope:'all'}})});
+if(!r.ok){out.push(k+'|ERROR '+r.status);ms=null;break}const j=await r.json();ms=ms.concat((j.data&&j.data.matches)||[])}
+if(!ms)continue;const seen=new Set();out.push(k+'|'+ms.filter(x=>String(x.title||'').includes(n)).filter(x=>{const y=x.kind+x.state+x.created_at;if(seen.has(y))return false;seen.add(y);return true}).map(x=>x.kind+':'+x.state+':'+(x.owned_by_viewer?'me':'other')+':'+String(x.created_at||'').slice(0,16)).join(','))}return out};
+addEventListener('message',async e=>{if(e.origin!==S)return;if(e.data==='scout-ok')clearInterval(t);if(e.data&&Array.isArray(e.data.scoutCheck)){const lines=await chk(e.data.scoutCheck.slice(0,8));w.postMessage({scoutAvail:lines},S)}})})()`;
+  return "javascript:" + encodeURIComponent(code.replace(/\n/g,""));
+}
+function jobRows(jobs){
+  return jobs.map(x=>`<div class="job"><div class="small muted">${esc(hm(x.started||x.queued))}${x.secs?`<br>${Math.max(1,Math.round(x.secs/60))} min`:""}</div>
+    <div><b>${esc(x.label)}</b>${x.key?` · <a href="#/c/${enc(x.key)}">${esc(x.key)}</a>`:""}
+      ${["running","queued"].includes(x.status)&&(x.tail||[]).length?`<pre>${esc(x.tail.join("\n"))}</pre>`:`<div class="small muted">${esc((x.tail||[]).filter(Boolean).slice(-1)[0]||x.error||"")}</div>`}</div>
+    <div style="text-align:right"><span class="st-${esc(x.status)}">${esc(x.status)}</span>${x.cost?`<div class="small muted">~$${(+x.cost).toFixed(2)}</div>`:""}
+      <div class="small"><a href="/api/joblog?id=${enc(x.id)}" target="_blank">log</a>${["queued","running"].includes(x.status)?` · <button class="btn sm" data-stop="${esc(x.id)}">Stop</button>`:""}</div></div></div>`).join("");
+}
+async function pageRuns(_, alive){
+  const [j, a, h] = await Promise.all([api("/api/jobs"), api("/api/activity").catch(()=>null), api("/api/helix", {timeout:60000}).catch(()=>null)]); if(!alive()) return;
+  STATE.spent = j.spent; STATE.budget = j.budget;
+  const s = STATE.snap, spend = Object.entries(((a||{}).state||{}).spend||{}).sort().reverse().slice(0,14), f = j.spent/j.budget;
+  $("#main").innerHTML = `<div class="page"><div class="pagein"><h1>Runs</h1><p class="lead">Start searches and syncs, watch jobs, see spend. Per-candidate jobs (spike, kill-test, probe) start from a candidate's page.</p>
+    <div class="grid g2"><div>
+      <div class="card"><h3>Running and queued <span class="muted small">refreshes every 3 s · Docker queue <span id="dq">${j.queue}</span></span></h3><div id="jobsnow"></div><span class="actmsg" id="runmsg"></span></div>
+      <div class="card"><h3>Recent jobs</h3><div id="jobsold"></div></div>
+      ${a?`<details class="card"><summary>Model runs and their cost (${a.probes.length})</summary><table class="t" style="margin-top:8px"><tr><th>PR</th><th>run</th><th>verdict</th><th>runs</th><th>cost</th></tr>${a.probes.map(p=>`<tr><td><a href="#/c/${enc(p.key)}">${esc(p.key)}</a></td><td>${esc(p.tag)}</td><td class="small">${esc(p.verdict)}</td><td>${p.runs}</td><td>$${p.cost.toFixed(2)}</td></tr>`).join("")}</table></details>`:""}
+    </div><div>
+      <div class="card"><h3>Spend today</h3><div style="font-size:24px;font-weight:700">$${j.spent.toFixed(2)} <span class="small muted">of $${j.budget.toFixed(0)}</span></div><div class="bar ${f>=1?"bad":f>=0.8?"warn":""}"><i style="width:${Math.min(100,f*100)}%"></i></div>
+        <div class="small muted" style="margin-top:6px">Over the budget a paid job asks first.</div>
+        ${spend.length?`<table class="t" style="margin-top:8px">${spend.map(([d,v])=>`<tr><td style="width:96px" class="small">${esc(d)}</td><td><div class="barw"><i style="width:${Math.min(100,v/j.budget*100)}%"></i></div></td><td style="width:60px" class="small">$${(+v).toFixed(2)}</td></tr>`).join("")}</table>`:""}</div>
+      <div class="card"><h3>Helix sync ${s?chip(s.stale?`stale · ${ago(s.synced_at)}`:`fresh · ${ago(s.synced_at)}`, s.stale?"warn":"ok"):""}</h3>
+        <div class="small">One click on Helix reads the whole idea queue, screens and ranks new ideas, and checks <b>who already has</b> the best candidates (the same read-only search as "Check existing work"). Nothing is claimed.</div>
+        <ol class="small" style="margin:8px 0 6px 18px;padding:0"><li><a class="btn sm pri" href="${HELIX_IDEAS}" target="_blank" rel="noopener">Open Helix Ideas ↗</a></li><li style="margin-top:4px">Click the <b>⟳ Scout sync</b> bookmark there; the result opens in a Scout tab.</li></ol>
+        <div class="small muted">Not set up yet? Drag this to the bookmarks bar once: <a class="bm" href="${bookmarklet()}" onclick="event.preventDefault();alert('Drag this to the bookmarks bar, then click it on the Helix Ideas page.')">⟳ Scout sync</a></div>
+        <div class="small muted" style="margin-top:6px">Last full sync: <b>${esc(h?hm(h.snapshot.at)||"never":"?")}</b>${h?` · ${h.snapshot.ideas.length} ideas`:""} · scheduled check: ${esc(h?hm(h.last_check)||"never":"?")} (~20 min after a new batch, ~40 min by day, 2 h at night).</div></div>
+      <div class="card"><h3>Searches <span class="muted small">free</span></h3>${j.catalogue.filter(x=>!x.needs_key).map(x=>`<div style="display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px dashed var(--line)"><div style="flex:1"><b class="small">${esc(x.label)}</b><div class="small muted">${esc(x.what)}</div></div><button class="btn sm" data-run="${esc(x.kind)}">Run</button></div>`).join("")}</div>
+    </div></div></div></div>`;
+  const draw = x => { const act = x.jobs.filter(z=>["running","queued"].includes(z.status)), old = x.jobs.filter(z=>!["running","queued"].includes(z.status));
+    $("#jobsnow").innerHTML = jobRows(act) || `<div class="muted small">Nothing running. Kill-tests the poller starts on its own show under Library → Activity.</div>`;
+    $("#jobsold").innerHTML = jobRows(old.slice(0,25)) || `<div class="muted small">No jobs yet.</div>`; $("#dq").textContent = x.queue; };
+  draw(j);
+  $("#main").onclick = async e => {
+    const r = e.target.closest("[data-run]"), st = e.target.closest("[data-stop]");
+    if(r){ await runJob(r.dataset.run, null, $("#runmsg")); draw(await api("/api/jobs")); }
+    if(st){ await POST("/api/stop", {id:st.dataset.stop}).catch(()=>{}); draw(await api("/api/jobs")); loadStats().catch(()=>{}); }
+  };
+  RUNTIMER = setInterval(async () => { if(!alive()) return; try{ const x = await api("/api/jobs"); if(alive()) draw(x); }catch(e){} }, 3000);
+}
+function pageSync(){
+  $("#main").innerHTML = `<div class="page"><div class="pagein"><h1>Helix sync</h1><div class="card"><div id="syncmsg" class="muted">Waiting for the idea list from the Helix tab… (start it with the Scout sync bookmark on the Helix Ideas page)</div></div></div></div>`;
+  if(window.__syncHooked) return; window.__syncHooked = true;
+  addEventListener("message", async e => {
+    if(e.origin !== CFG.helix_origin || !e.data || !Array.isArray(e.data.scoutSync) || window.__syncBusy) return;
+    window.__syncBusy = true; const src = e.source; src.postMessage("scout-ok", e.origin);
+    const m = $("#syncmsg"); if(m) m.textContent = `Received ${e.data.scoutSync.length} ideas, screening new ones…`;
+    try{
+      const r = await api("/api/helix-sync", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({ideas: e.data.scoutSync})});
+      const done = async (av) => {
+        const sn = await api("/api/snapshot").catch(()=>null);
+        if($("#syncmsg")) $("#syncmsg").innerHTML = `<b>${r.total}</b> ideas in the queue · <b>${r.new}</b> new${r.new_prs.length?` (${r.new_prs.map(x=>`<a href="#/c/${enc(x)}">${esc(x)}</a>`).join(", ")})`:""} · <b>${r.gone}</b> left the queue${av?` · checked who has <b>${av.checked}</b> candidate(s)`:""}.
+          <details><summary>details</summary><pre class="quote">${esc(r.ingest)}${av?"\n"+esc(av.out||""):""}</pre></details></div>${snapCard(sn)}<div class="card"><a class="btn pri" href="#/helix">Open the Helix page</a>`;
+        loadStats();
+      };
+      if(r.check && r.check.length){
+        if($("#syncmsg")) $("#syncmsg").textContent = `Synced ${r.total} ideas (${r.new} new). Checking who has ${r.check.length} candidate(s) on Helix…`;
+        const onAv = async ev => {
+          if(ev.origin !== CFG.helix_origin || !ev.data || !Array.isArray(ev.data.scoutAvail)) return;
+          removeEventListener("message", onAv);
+          let av = null; try{ av = await api("/api/avail", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({lines: ev.data.scoutAvail})}); }catch(err){ av = {checked:0, out:err.message}; }
+          await done(av);
+        };
+        addEventListener("message", onAv);
+        src.postMessage({scoutCheck: r.check}, CFG.helix_origin);
+        setTimeout(()=>{ removeEventListener("message", onAv); if(window.__syncBusy===false && $("#syncmsg") && /Checking who has/.test($("#syncmsg").textContent)) done({checked:0, out:"no answer from the Helix tab (old bookmark? drag the new ⟳ Scout sync button to the bookmarks bar)"}); }, 60000);
+      } else { await done(null); }
+    }catch(err){ if($("#syncmsg")) $("#syncmsg").innerHTML = `<span class="neg">${esc(err.message)}</span>`; }
+    window.__syncBusy = false;
+  });
+}
+
+/* ------------------------------------------------ Library: gates, docs, examples, calibration, activity */
+const LIB = [["gates","Gates G1–G9"],["selection","Task selection (full)"],["examples","Accepted shapes"],["gold","Reference tasks"],["calibration","Calibration"],["activity","Activity log"],["slack","Slack lessons"],["review","Review outcomes"]];
+async function pageLibrary(a, alive){
+  const [sec0, gate] = (a.arg||"").split("/"); const sec = LIB.some(x=>x[0]===sec0) ? sec0 : "gates";
+  $("#main").innerHTML = `<div class="page"><div class="pagein"><h1>Library</h1><p class="lead">The rules every verdict comes from, the examples the ranker compares with, and what the pipeline did.</p>
+    <div class="toc">${LIB.map(([k,l])=>`<a href="#/library/${k}" class="${k===sec?"on":""}">${l}</a>`).join("")}</div><div id="lbody">${loadingCard("Loading…")}</div></div></div>`;
+  const body = h => { if(alive()) $("#lbody").innerHTML = h; };
+  try{
+    if(sec==="gates"){
+      const G = await api("/api/knowledge");
+      body(`<div class="small muted">Counts are live from the candidate database; open a gate to see the candidates it stopped.</div>` + G.map(g => `<div class="gate" id="gate-${g.id}"><div class="id">${g.id}</div>
+        <div><b>${esc(g.name)}</b> <span class="muted small">· shown as “${esc((GATE[g.id]||[""])[0])}” when it fails</span><div style="margin-top:4px">${inline(g.rule)}</div><div class="small muted" style="margin-top:4px">Checked by: ${inline(g.checked_by)}</div>
+          ${g.failed.length?`<details><summary>${g.failed.length} candidates failed this gate</summary><table class="t">${g.failed.slice(0,80).map(x=>`<tr><td style="width:250px"><a href="#/c/${enc(x.key)}">${esc(x.key)}</a></td><td>${esc(x.text)}</td></tr>`).join("")}</table></details>`:""}</div>
+        <div>${chip(g.failed.length+" failed","bad")} ${chip(g.warned.length+" warned","warn")}</div></div>`).join(""));
+      if(gate){ const el = document.getElementById("gate-"+gate); if(el){ el.scrollIntoView({block:"start"}); el.classList.add("flash"); el.querySelector("details")?.setAttribute("open",""); } }
+    } else if(["selection","slack","review","gold","examples"].includes(sec)){
+      const d = await api("/api/doc?name="+(sec==="examples"?"anchors":sec)); body(`<div class="small muted">${esc(d.path)}</div>${md(d.text)}`);
+    } else if(sec==="calibration"){
+      const B = await api("/api/calibration");
+      body(`<div class="small muted" style="margin-bottom:10px">Can we still trust the ranker? Each backtest hides one known-good PR among known-too-easy ones and checks where it lands.</div>` + (B.map(b => { const ranks = [...b.text.matchAll(/^\|\s*([\w.-]+\/[\w.-]+#\d+)\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\|/mg)];
+        return `<div class="card"><h3>${esc(b.name)}</h3>${ranks.length?`<table class="t" style="margin-bottom:10px">${ranks.map(r=>`<tr><td style="width:240px"><a href="#/c/${enc(r[1])}">${esc(r[1])}</a></td><td><div class="barw"><i style="width:${(1-(r[2]-1)/r[3])*100}%"></i></div></td><td style="width:100px">rank ${r[2]} of ${r[3]}</td></tr>`).join("")}</table><div class="small muted">Rank 1 is best; a longer bar means ranked higher. Random order would average ${(+ranks[0][3]+1)/2}.</div>`:""}
+          <details><summary>Full backtest report</summary>${md(b.text)}</details></div>`; }).join("") || `<div class="empty"><b>No backtests yet</b></div>`));
+    } else if(sec==="activity"){
+      const x = await api("/api/activity"); const st = x.state || {};
+      body(`<div class="stats3"><div class="metric"><div class="l">Helix queue at last check</div><div class="v">${st.queue_size ?? "?"}</div></div>
+          <div class="metric"><div class="l">Last Helix check</div><div class="v" style="font-size:17px">${esc(hm(st.last_check)||"never")}</div></div>
+          <div class="metric"><div class="l">Last new idea</div><div class="v" style="font-size:17px">${esc(hm(st.last_new)||"—")}</div></div></div>
+        <div class="card"><h3>Decisions and screens made in Scout</h3>${x.events.length?`<table class="t">${x.events.map(e=>`<tr><td style="width:150px">${esc(e.ts)}</td><td><a href="#/c/${enc(e.key)}">${esc(e.key)}</a></td><td>${esc(e.kind)}</td><td>${esc(e.text)}</td></tr>`).join("")}</table>`:'<div class="muted small">none yet</div>'}</div>
+        <div class="card"><h3>Poller log <span class="muted small">newest first</span></h3>${x.log.map(l=>`<div class="logline">${esc(l)}</div>`).join("")||'<div class="muted small">empty</div>'}</div>`);
+    }
+  }catch(e){ body(errorHtml(sec, e, "route()")); }
+}
+
+function inline(t){
+  return esc(t).replace(/`([^`]+)`/g,"<code>$1</code>").replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>")
+    .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>')
+    .replace(/(^|[\s(])(https:\/\/github\.com\/[^\s)<]+)/g,'$1<a href="$2" target="_blank" rel="noopener">$2</a>');
+}
+function md(text){
+  const out = [], L = text.split("\n"); let i = 0;
+  const isList = s => /^\s*([-*]|\d+\.)\s+/.test(s);
+  while(i < L.length){
+    const l = L[i];
+    if(/^```/.test(l)){ const b=[]; i++; while(i<L.length && !/^```/.test(L[i])) b.push(L[i++]); i++; out.push(`<pre class="quote">${esc(b.join("\n"))}</pre>`); continue; }
+    const h = l.match(/^(#{1,4})\s+(.*)/); if(h){ out.push(`<h${h[1].length}>${inline(h[2])}</h${h[1].length}>`); i++; continue; }
+    if(/^\|/.test(l)){ const rows=[]; while(i<L.length && /^\|/.test(L[i])) rows.push(L[i++]);
+      const cells = r => r.trim().replace(/^\||\|$/g,"").split("|").map(x=>x.trim());
+      const body = rows.filter(r=>!/^\|[\s:|-]+\|$/.test(r.trim()));
+      out.push(`<table>${body.map((r,j)=>`<tr>${cells(r).map(c=>j?`<td>${inline(c)}</td>`:`<th>${inline(c)}</th>`).join("")}</tr>`).join("")}</table>`); continue; }
+    if(isList(l)){ const items=[]; const ord=/^\s*\d+\./.test(l);
+      while(i<L.length && (isList(L[i]) || (/^\s{2,}\S/.test(L[i]) && items.length))){ if(isList(L[i])) items.push(L[i].replace(/^\s*([-*]|\d+\.)\s+/,"")); else items[items.length-1]+=" "+L[i].trim(); i++; }
+      out.push(`<${ord?"ol":"ul"}>${items.map(x=>`<li>${inline(x)}</li>`).join("")}</${ord?"ol":"ul"}>`); continue; }
+    if(/^>\s?/.test(l)){ const b=[]; while(i<L.length && /^>\s?/.test(L[i])) b.push(L[i++].replace(/^>\s?/,"")); out.push(`<blockquote>${inline(b.join(" "))}</blockquote>`); continue; }
+    if(!l.trim()){ i++; continue; }
+    const p=[]; while(i<L.length && L[i].trim() && !/^(#|\||>|```)/.test(L[i]) && !isList(L[i])) p.push(L[i++]); out.push(`<p>${inline(p.join(" "))}</p>`);
+  }
+  return `<div class="md">${out.join("")}</div>`;
+}
+
+loadStats().catch(()=>{}); route();
+</script>
+</body>
+</html>
