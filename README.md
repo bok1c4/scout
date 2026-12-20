@@ -54,6 +54,16 @@ flowchart LR
 - **`score.py`** turns what is stored into a verdict and one next step. Every point added or taken away carries its reason, so the page can say why a candidate sits where it does. The gates G1–G9 (real fix, bug not a choice, one symptom, two places, not documented, media needed, fair tests, environment, free on Helix) come from my selection rules.
 - **`mytasks.py`** puts my open tasks next to the free candidates. It gives each one a proof level (L0 idea, L1 screened, L2 evidence, L3 kill-tested, L4 probed), an outlook from 0 to 100 built only from evidence, and for my own tasks the work already in them, read from the task folder. A free idea is suggested as a swap only when it beats my weakest task by 15 points.
 - **`jobs.py`** runs the pipeline from the page, one fixed command per job type. Free jobs (radar, find, screen, re-import) start at once. Docker and model jobs (spike ~$0.25, kill-test ~$1.20, probe ~$5) go through one queue, one Docker run at a time, checked against a $3 daily budget. Every job writes a log; when it ends, Scout re-imports.
+- **Triage, manual check and pre-upload gate** (added 2026-12-20). The old spike → kill-test → probe steps are one job now:
+  **Triage** (`triage.sh`, ~$3, 15–30 min) builds the environment (Node, or Python with the CI's own service containers such as
+  Postgres), writes a fair test and checks that every gold file is covered by it (strengthening it if not), runs Haiku ×4 and,
+  only if Haiku survives, Opus ×2, drops failures a recording could never show, and writes one verdict: GO / MAYBE / DROP with
+  the Helix unclaim category, or **MANUAL** when the tests cannot run. Scout imports every verdict (`triage/verdict/`) and turns
+  it into the next step: GO → check existing work and claim; MAYBE → its one question; DROP → done; MANUAL → the **Manual sheet**
+  job (`manual.py`, free), a one-page plan for the 40-minute manual check (`kb/manual-triage.md`, also in the Library).
+  **Prewarm** builds only the environment before a match. For a task you hold, **Pre-upload gate** (`prebuild-gate.sh`) runs
+  oracle ×3, Helix's checks, Opus ×4 on the local Helix stage and Haiku ×4 through Harbor, all with the media, and reports READY /
+  NOT READY, including runs that passed without opening the media. Its result shows on the candidate and in its next step.
 - **`server.py`** serves the page and a JSON API (`/api/candidates`, `/api/candidate`, `/api/mytasks`, `/api/snapshot`, `/api/run`, `/api/jobs`, `/api/doc`, …). The only writes it makes are my decision and note on a candidate.
 - **`static/index.html`** is the whole interface: Home, Candidates, My tasks, Runs and Library, with saved views, filters kept in the URL, keyboard navigation (`j`/`k`, `/`, `g h`/`g c`/…), and light and dark themes.
 

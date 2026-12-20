@@ -17,8 +17,28 @@ POLLER_PY = config.POLLER_PY
 OUT = config.TRIAGE / "poller"
 JOBDIR = OUT / "jobs"
 REG = JOBDIR / "jobs.json"
-DAILY_BUDGET = 3.0
+_POLLER = pathlib.Path.home() / "micro1/tools/ideas-poller/poller.py"
+
+
+def daily_budget() -> float:
+    """The daily limit the poller enforces (DAILY_BUDGET_USD in poller.py), read on every call so one edit there changes both."""
+    import re
+    try:
+        m = re.search(r"^DAILY_BUDGET_USD\s*=\s*([0-9.]+)", _POLLER.read_text(), re.M)
+        return float(m.group(1)) if m else 3.0
+    except OSError:
+        return 3.0
 PY = [sys.executable, "-I"]
+
+
+def task_dir(key):
+    """the claimed Helix task folder for a PR key (for the pre-upload gate)"""
+    sys.path.insert(0, str(SCOUT))
+    import db
+    for d in sorted(config.TASKS.glob("*/")):
+        if (d / "task.toml").exists() and db.task_matches(d.name, key):
+            return str(d)
+    return "NO-TASK-FOLDER-FOR-" + key
 KEY = re.compile(r"^[\w.-]+/[\w.-]+#\d+$")
 
 # kind -> (label, needs key, heavy (Docker queue), cost estimate USD, argv builder, what it does)
@@ -29,12 +49,30 @@ JOBS = {
     "find":     ("Find PR leads (24 h)", False, False, 0.0,
                  lambda k: PY + [str(RADAR / "find.py"), "--mode", "wider", "--hours", "24", "--harness", "none", "--compact"],
                  "Wider one-pass search over the watched repos for the last 24 h, no AI. Free."),
+    "radar-feat": ("Find feature PRs (2 weeks)", False, False, 0.0,
+                 lambda k: PY + [str(RADAR / "radar.py"), "--features", "--hours", "336", "--notify", "99"],
+                 "Feature pilot: merged new-feature PRs with UI files and tests in the watched repos, last 2 weeks. Free (GitHub only)."),
     "backfill": ("Screen unscreened", False, False, 0.0,
                  lambda k: PY + [str(SCOUT / "db.py"), "backfill"],
                  "Runs screen.py for every candidate without a screen. Free (GitHub only)."),
     "import":   ("Re-import", False, False, 0.0,
                  lambda k: PY + [str(SCOUT / "db.py"), "import"],
                  "Re-reads poller, spike, probe, triage tables and notes into the database. Free."),
+    "triage":   ("Triage (40 min)", True, True, 3.0,
+                 lambda k: ["bash", str(RADAR / "triage.sh"), k],
+                 "One verdict in 15-30 min: environment (Node or Python, CI services), fair test + coverage, Haiku x4, Opus x2 "
+                 "only if Haiku survives, visibility check. GO / MAYBE / DROP + Helix category, or MANUAL with a sheet."),
+    "prewarm":  ("Prewarm environment", True, True, 0.25,
+                 lambda k: ["bash", str(RADAR / "triage.sh"), k, "--prewarm"],
+                 "Only the environment (diff reading + Docker install), so a later triage starts at the fair test. Do it as soon as an idea passes the screen."),
+    "manual":   ("Manual sheet", True, False, 0.0,
+                 lambda k: PY + [str(RADAR / "manual.py"), k],
+                 "For MANUAL: one page with why, the diff reading, gold files, how CI runs the tests and the commands to try "
+                 "(triage/manual/). Procedure: kb/manual-triage.md. Free."),
+    "gate":     ("Pre-upload gate", True, True, 0.0,
+                 lambda k: ["bash", str(RADAR / "prebuild-gate.sh"), task_dir(k)],
+                 "In your task folder: status, oracle x3, Helix checks, Opus x4 (local Helix stage) and Haiku x4 with media, "
+                 "did the agents open the media. READY / NOT READY. Uses your Claude subscription, 30-90 min."),
     "spike":    ("Spike", True, True, 0.25,
                  lambda k: PY + [str(RADAR / "spike.py"), k],
                  "Diff reading (Opus) + Docker test environment with the PR's tests on base and gold."),
@@ -108,8 +146,8 @@ def submit(kind, key=None, force=False):
     label, needs_key, heavy, cost, argv, _ = JOBS[kind]
     if needs_key and not (key and KEY.match(key)):
         return {"error": "this job needs a PR key like owner/repo#123"}
-    if cost and spent_today() + cost > DAILY_BUDGET and not force:
-        return {"error": f"daily budget: ${spent_today():.2f} of ${DAILY_BUDGET:.0f} spent, this job costs ~${cost:.2f}",
+    if cost and spent_today() + cost > daily_budget() and not force:
+        return {"error": f"daily budget: ${spent_today():.2f} of ${daily_budget():.0f} spent, this job costs ~${cost:.2f}",
                 "budget": True}
     with _lock:
         jobs = _load()
@@ -142,7 +180,7 @@ def _run(jid):
         rc = p.wait()
     _procs.pop(jid, None)
     status = "stopped" if rc < 0 else ("done" if rc == 0 else "failed")
-    if cost and j["kind"] != "kill":            # the poller books its own kill-test cost
+    if cost and j["kind"] not in ("kill", "triage", "prewarm"):   # the poller and triage.sh book their own cost
         add_spend(_cost_from_log(j["log"]) or cost)
     if j["kind"] not in ("import",):
         subprocess.run(PY + [str(SCOUT / "db.py"), "import"], capture_output=True, timeout=600)
@@ -190,7 +228,7 @@ def listing():
         if j["status"] == "running":
             j["tail"] = _tail(j["log"], 6)
     return {"jobs": list(reversed(jobs[-60:])), "catalogue": catalogue(), "spent": spent_today(),
-            "budget": DAILY_BUDGET, "queue": _heavy.qsize()}
+            "budget": daily_budget(), "queue": _heavy.qsize()}
 
 
 def _worker():

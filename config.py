@@ -28,7 +28,8 @@ POLLER_PY = path("poller", "tools/ideas-poller/poller.py")
 
 DOCS = {k: path("doc_" + k, v) for k, v in {
     "selection": "kb/task-selection.md", "gold": "kb/gold-examples.md", "anchors": "tools/ideas-poller/anchors.md",
-    "slack": "kb/slack-analysis.md", "review": "kb/review-outcomes.md"}.items()}
+    "slack": "kb/slack-analysis.md", "review": "kb/review-outcomes.md", "manual": "kb/manual-triage.md",
+    "blueprint": "~/Work/micro-1/blueprint-40min-triage.md"}.items()}
 
 _h = _c.get("helix", {})
 # What the page needs: links into Helix and the bookmarklet that reads the idea list (see static/index.html).

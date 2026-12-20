@@ -195,6 +195,11 @@ const hm = iso => String(iso||"").replace("T"," ").slice(5,16);
 
 /* ------------------------------------------------ one dictionary: plain labels, codes in tooltips */
 const NEXT = {
+  triage: {l:"Needs triage", cls:"acc", tip:"next_kind = triage · one 40-min run: environment, fair test + coverage, Haiku x4, Opus x2, verdict (~$3).", job:"triage", btn:"Run triage"},
+  claim:  {l:"Triage GO", cls:"info", tip:"next_kind = claim · triage says GO: check existing work on Helix and claim it."},
+  manual: {l:"Manual check", cls:"warn", tip:"next_kind = manual · the tools could not run its tests: follow the manual sheet (40 min).", job:"manual", btn:"Make the manual sheet"},
+  prewarm:{l:"Prewarm", cls:"", tip:"environment only, before a match", job:"prewarm", btn:"Prewarm environment"},
+  gate:   {l:"Pre-upload gate", cls:"", tip:"in your task folder: oracle, Helix checks, Opus/Haiku x4 with media", job:"gate", btn:"Run pre-upload gate"},
   kill:   {l:"Needs a kill-test", cls:"acc", tip:"next_kind = kill · 4 Haiku runs against a fair test (~$1.20): too easy if 2+ pass.", job:"kill", btn:"Run kill-test"},
   spike:  {l:"Needs a diff read", cls:"acc", tip:"next_kind = spike · Opus reads the diff and builds the test environment (~$0.25).", job:"spike", btn:"Run spike"},
   probe:  {l:"Needs a probe", cls:"acc", tip:"next_kind = probe · 4 Haiku + 4 Opus runs: the band check before claiming (~$5).", job:"probe", btn:"Run probe 4+4"},
@@ -234,7 +239,7 @@ const verdictCls = v => ({keep:"ok", watch:"warn", doubt:"bad", "consider droppi
 const firstUp = s => s ? s[0].toUpperCase() + s.slice(1) : s;
 
 /* ------------------------------------------------ header: queue age, spend, running jobs */
-let STATE = {spent:0, budget:3, jobs:[], snap:null, catalogue:[]};
+let STATE = {spent:0, budget:10, jobs:[], snap:null, catalogue:[]};
 async function loadStats(){
   const [sn, j] = await Promise.allSettled([api("/api/snapshot"), api("/api/jobs")]);
   if(sn.status==="fulfilled"){ const s = STATE.snap = sn.value;
@@ -333,12 +338,14 @@ function wireJobs(root){
 /* ------------------------------------------------ Candidates: saved views + filters (state in the URL) */
 const isFree = c => (c.helix_state||"").startsWith("in the queue");
 const VIEWS = [
-  {id:"take", l:"Take now", d:"Free on Helix with real evidence, strongest proof first. Look here before claiming.", f:c=>c.proof>=2, sort:"proof"},
-  {id:"kill", l:"Needs a kill-test", d:"Evidence or a diff read exists; 4 Haiku runs (~$1.20) decide whether it is too easy for cheap models.", f:c=>c.next_kind==="kill", sort:"proof"},
-  {id:"spike", l:"Needs a diff read", d:"Passed the free screen; a spike (~$0.25) reads the diff and builds the test environment. Also: runs to read, probes due.", f:c=>["spike","screen","read","probe"].includes(c.next_kind), sort:"score"},
+  {id:"take", l:"Take now", d:"Free on Helix and survived our kill-test (cheap models stay in band). Only these are proven; everything else still needs a kill-test.", f:c=>c.proof>=3, sort:"proof"},
+  {id:"go", l:"Triage GO", d:"triage.sh said GO: fair test in band for Haiku and Opus. Check existing work and claim.", f:c=>c.next_kind==="claim", sort:"score"},
+  {id:"triage", l:"Needs triage", d:"One triage run (~$3, 15-30 min) answers too easy / too hard / unclear / environment. Also: MAYBE verdicts to read, unscreened ideas.", f:c=>["triage","kill","spike","probe","screen","read"].includes(c.next_kind), sort:"score"},
+  {id:"manual", l:"Manual check", d:"Triage could not run the tests (MANUAL). Follow the manual sheet: paper gate, run the PR tests, hand kill-test, verdict in 40 min.", f:c=>c.next_kind==="manual", sort:"score"},
+  {id:"feature", l:"Features", d:"Feature pilot (new components, props, states). Only 1 feature task per expert in the pilot, so pick the best one. Media must be our own screenshot or mockup of the target state, and tests may only use names the prompt or media show.", f:c=>c.source==="feature", sort:"score"},
   {id:"check", l:"Maybe claimed", d:"Left the Helix queue. Check existing work on Helix before spending anything.", f:c=>c.next_kind==="check", sort:"score"},
   {id:"mine", l:"Mine", d:"Your Helix tasks, and the ones with Helix review.", f:c=>["mine","review"].includes(c.next_kind), sort:"score"},
-  {id:"blocked", l:"Blocked", d:"No test environment the tools can build yet.", f:c=>c.next_kind==="blocked", sort:"score"},
+  {id:"blocked", l:"Blocked", d:"No test environment yet and no triage run.", f:c=>c.next_kind==="blocked", sort:"score"},
   {id:"done", l:"Done", d:"Rejected or finished, each with its reason.", f:c=>c.next_kind==="done", sort:"new"},
   {id:"all", l:"All", d:"Every candidate Scout knows.", f:()=>true, sort:"score"},
 ];
@@ -347,7 +354,7 @@ const FILTERS = [
   {id:"who", l:"Who has it", opts:[["free","Nobody has it"],["taken","Someone has it"],["not checked","Not checked"]], test:(c,v)=>c.who!=null && v.includes(c.who), hint:"From the read-only 'Check existing work' search (free Helix ideas only)."},
   {id:"seed", l:"Helix seed", opts:[["in","In band (Opus 1–2/4)"],["hard","Too hard (0/4)"],["easy","Too easy (3–4/4)"],["none","Not screened by Helix"]], test:(c,v)=>v.includes(c.seed_band||"none"), hint:"Helix's own screening of the idea, with media. It outranks our diff reading."},
   {id:"test", l:"Testable", opts:[["unit","Unit-testable"],["browser","Needs a browser"],["gpu","GPU only"]], test:(c,v)=>v.includes(c.testability), hint:"What a fair grader needs (free Helix ideas only)."},
-  {id:"src", l:"Source", opts:[["helix-idea","Helix idea"],["seen","GitHub (seen)"],["triage","Triage"],["spike","Spike"],["backtest","Backtest"]], test:(c,v)=>v.includes(c.source||"?")},
+  {id:"src", l:"Source", opts:[["helix-idea","Helix idea"],["feature","Feature (pilot)"],["seen","GitHub (seen)"],["triage","Triage"],["spike","Spike"],["backtest","Backtest"]], test:(c,v)=>v.includes(c.source||"?")},
   {id:"gate", l:"Failed check", opts:Object.entries(GATE).map(([g,[l]])=>[g,`${l} (${g})`]).concat([["none","No failed check"]]), test:(c,v)=>v.some(g=>g==="none"?!c.fails.length:c.fails.some(f=>f.startsWith(g))), hint:"Mechanical gates G1–G9. A failed gate counts against, but a Helix seed in band outranks G4/G7."},
 ];
 const ST = {view:"take", q:"", f:{}, sort:null, sel:null};
@@ -450,6 +457,8 @@ function verdictOf(c){
   if(c.next_kind==="done") return {cls:"no", big:"Not worth it", why:c.next_step.replace(/^Nothing to do: /,"")};
   if(c.next_kind==="check") return {cls:"maybe", big:"Probably claimed", why:c.next_step};
   if(c.next_kind==="blocked") return {cls:"no", big:"Blocked", why:c.next_step};
+  if(c.next_kind==="claim") return {cls:"go", big:`Triage ${(c.triage||{}).verdict||"GO"}: worth the hours`, why:c.next_step};
+  if(c.next_kind==="manual") return {cls:"maybe", big:"Manual check (40 min)", why:c.next_step};
   if(f){
     if(f.proof>=4) return {cls:"go", big:"Take it: proven and free", why:"Survived the kill-test and nobody has it (checked < 6 h ago). Claim it on Helix."};
     if(f.proof===3) return {cls:"maybe", big:"Survived the kill-test", why:`${f.evidence}. Missing: ${f.proof_missing}.`};
@@ -465,6 +474,7 @@ function primaryAction(c){
     return `<div style="text-align:right"><button class="btn pri" data-job="${n.job}" data-key="${esc(c.key)}">${esc(n.btn)} <span class="c">~$${cost.toFixed(2)}</span></button>
       ${over?`<div class="budget">$${Math.max(0,STATE.budget-STATE.spent).toFixed(2)} left today: Scout will ask before going over</div>`:""}<div class="actmsg" id="actmsg"></div></div>`; }
   if(c.next_kind==="read") return `<button class="btn pri" onclick="CTAB='runs';showDetail()">Read the model runs</button><div class="actmsg" id="actmsg"></div>`;
+  if(c.next_kind==="claim") return `<a class="btn pri" href="${HELIX_CHECK}" target="_blank" rel="noopener" data-tip="Read-only search on Helix. Claiming stays your click there.">Check existing work, then claim ↗</a><div class="actmsg" id="actmsg"></div>`;
   if(c.next_kind==="check") return `<a class="btn pri" href="${HELIX_CHECK}" target="_blank" rel="noopener" data-tip="Read-only search on Helix. Claiming stays your click there.">Check existing work on Helix ↗</a><div class="actmsg" id="actmsg"></div>`;
   if(c.next_kind==="mine") return `<a class="btn pri" href="#/mine">Open in My tasks</a><div class="actmsg" id="actmsg"></div>`;
   if(c.next_kind==="screen") return `<button class="btn pri" onclick="rescreen()">Run the screen <span class="c">free</span></button><div class="actmsg" id="actmsg"></div>`;
@@ -497,7 +507,7 @@ function showDetail(){
       <div class="nextrow"><div class="txt"><b>Next step</b>${esc(shortNext(c))}<details class="small muted"><summary>why this step</summary>${esc(c.next_step)}</details></div>
         ${primaryAction(c)}
         <details class="more"><summary class="btn ghost sm">More actions ▾</summary><div class="menu">
-          ${["spike","kill","probe"].map(k=>`<button class="btn sm" data-job="${k}" data-key="${esc(c.key)}" data-helixwarn="${c.next_kind==="check"?1:0}">${esc(NEXT[k].btn)} <span class="c">~$${(COST[k]||0).toFixed(2)}</span></button>`).join("")}
+          ${["triage","prewarm","manual"].concat(c.next_kind==="mine"?["gate"]:[]).concat(["spike","kill","probe"]).map(k=>`<button class="btn sm" data-job="${k}" data-key="${esc(c.key)}" data-helixwarn="${c.next_kind==="check"?1:0}">${esc(NEXT[k].btn)} <span class="c">~$${(COST[k]||0).toFixed(2)}</span></button>`).join("")}
           <button class="btn sm" onclick="rescreen()">Re-run the screen <span class="c">free</span></button>
           <button class="btn sm" onclick="api('/api/diff?refresh=1&key='+enc(CUR.key)).then(()=>{CTAB='diff';showDetail()})">Re-fetch the diff</button></div></details></div>
     </div>
@@ -562,12 +572,27 @@ function fmtCauses(c){
   return Array.isArray(c) ? `<ol style="margin:0;padding-left:18px">${c.map(x=>`<li>${esc(one(x))}</li>`).join("")}</ol>` : esc(one(c));
 }
 let SCREENING = null;
+function fileLink(path, label){ return path ? `<a href="/api/file?path=${enc(path)}" target="_blank" rel="noopener">${esc(label)} ↗</a>` : ""; }
+function triageCard(c){
+  const t = c.triage; if(!t) return "";
+  const v = t.verdict || "", cls = /^GO/.test(v) ? "pos" : /^DROP/.test(v) ? "neg" : "wrn";
+  const cov = t.coverage ? `Coverage: ${t.coverage.gold - t.coverage.uncovered.length - t.coverage.untestable.length}/${t.coverage.gold - t.coverage.untestable.length} gold files tested${t.coverage.strengthened?" (test strengthened)":""}${t.coverage.uncovered.length?" · uncovered: "+t.coverage.uncovered.map(x=>x.split("/").pop()).join(", "):""}` : "";
+  const g = t.gate;
+  return `<div class="card"><h3>Triage ${v?`<span class="${cls}">${esc(v)}</span>`:""} <span class="muted small">${esc(t.category||"")}${t.ts?" · "+esc(t.ts.slice(0,8))+" "+esc(t.ts.slice(9,13)):""}${t.report_only?" · recomputed":""}</span></h3>
+    ${t.why?`<div>${esc(t.why)}</div>`:""}
+    ${t.block?`<pre class="small" style="white-space:pre-wrap;margin:8px 0">${esc(t.block)}</pre>`:""}
+    ${cov?`<div class="small">${esc(cov)}</div>`:""}
+    ${(t.not_visible||[]).length?`<div class="small muted">Not visible on a recording (do not grade): ${t.not_visible.map(x=>esc(x.split(" > ").pop())).join("; ")}</div>`:""}
+    ${g?`<div class="small" style="margin-top:6px"><b>Pre-upload gate: <span class="${g.result==="READY"?"pos":"neg"}">${esc(g.result)}</span></b>${(g.fails||[]).map(x=>`<div class="neg">• ${esc(x)}</div>`).join("")}</div>`:""}
+    <div class="small" style="margin-top:6px">${[fileLink(t.file,"verdict"), fileLink(t.manual_sheet,"manual sheet"), g?fileLink(g.file,"gate report"):""].filter(Boolean).join(" · ")}
+      ${v==="MANUAL"||t.manual_sheet?` · <a href="#/library/manual">procedure: manual triage</a>`:""}</div></div>`;
+}
 function tabWhy(){
   const c = CUR, s = c.screen, j = c.judge, m = c.mech, b = c.brief || {};
   const parts = (c.free && c.free.outlook_parts) || (c.my_task && c.my_task.parts) || c.score_parts || [];
   const label = (c.free || c.my_task) ? "outlook reasons: what says it can or cannot reach the band" : "pipeline score reasons (no outlook: not a free Helix idea)";
   const gateCon = (c.free || c.my_task) ? (s && s.gates || []).filter(g=>g.level==="FAIL" && !parts.some(p=>p[1].includes(g.gate.slice(0,2)+":"))).map(g=>[0, `${(GATE[g.gate.slice(0,2)]||[g.gate])[0]} (${g.gate}): ${g.text}`]) : [];
-  let h = `<div class="card"><h3>For and against <span class="muted small">${esc(label)}</span></h3>${forAgainst(parts, gateCon)}</div>`;
+  let h = triageCard(c) + `<div class="card"><h3>For and against <span class="muted small">${esc(label)}</span></h3>${forAgainst(parts, gateCon)}</div>`;
   h += mineBlock(c) + seedCard(c.seed);
   if(!s){ h += `<div class="card"><h3>Mechanical checks</h3><div class="muted small">Running screen.py on GitHub for this PR (5–10 s, no tokens)…</div>${skel(2)}</div>`;
     if(SCREENING !== c.key){ SCREENING = c.key; api("/api/screen?key="+enc(c.key)).then(() => { if(CUR && CUR.key===c.key) reloadAll(); }).catch(()=>{}); } }
@@ -745,7 +770,7 @@ function bookmarklet(){
   const code = `(async()=>{const S='${location.origin}';const w=window.open(S+'/#/sync','scout-sync');if(!w){alert('Scout: allow pop-ups for ${new URL(CFG.helix_origin).host}');return}
 const P='${CFG.pipeline}';let a=[],c=null,p=0;
 do{const r=await fetch('${CFG.helix_api}/api/v1/pipelines/'+P+'/ideas?view=expert_catalog&page_size=50'+(c?'&cursor='+encodeURIComponent(c):''),{credentials:'include'});
-if(!r.ok){w.close();alert('Scout: Helix answered '+r.status+' (open the Ideas page first, signed in)');return}
+if(!r.ok){w.close();if(r.status===401||r.status===403){alert('Scout: the Helix session in this tab has expired ('+r.status+'). The page will reload now; then click Scout sync again.');location.reload()}else{alert('Scout: Helix answered '+r.status+' (open the Ideas page first, signed in)')}return}
 const j=await r.json();a=a.concat(j.data.ideas);c=j.data.next_cursor;p++}while(c&&p<20);
 const pr=i=>{const t=((i.brief&&i.brief.reference_links)||[]).map(x=>x.url).concat([i.description||'']).join(' ');const m=t.match(/github\\.com\\/([\\w.-]+\\/[\\w.-]+)\\/pull\\/(\\d+)/);return m?m[1]+'#'+m[2]:'?'};
 const rows=a.map(i=>({id:i.idea_id.slice(-8),pr:pr(i),drops:i.drop_count,created:(i.created_at||'').slice(0,10),available:i.available_at||'',title:String(i.title||'').slice(0,200),desc:String(i.description||'').slice(0,8000)}));
@@ -828,7 +853,7 @@ function pageSync(){
 }
 
 /* ------------------------------------------------ Library: gates, docs, examples, calibration, activity */
-const LIB = [["gates","Gates G1–G9"],["selection","Task selection (full)"],["examples","Accepted shapes"],["gold","Reference tasks"],["calibration","Calibration"],["activity","Activity log"],["slack","Slack lessons"],["review","Review outcomes"]];
+const LIB = [["gates","Gates G1–G9"],["blueprint","40-min triage"],["manual","Manual triage (MANUAL)"],["selection","Task selection (full)"],["examples","Accepted shapes"],["gold","Reference tasks"],["calibration","Calibration"],["activity","Activity log"],["slack","Slack lessons"],["review","Review outcomes"]];
 async function pageLibrary(a, alive){
   const [sec0, gate] = (a.arg||"").split("/"); const sec = LIB.some(x=>x[0]===sec0) ? sec0 : "gates";
   $("#main").innerHTML = `<div class="page"><div class="pagein"><h1>Library</h1><p class="lead">The rules every verdict comes from, the examples the ranker compares with, and what the pipeline did.</p>
@@ -842,7 +867,7 @@ async function pageLibrary(a, alive){
           ${g.failed.length?`<details><summary>${g.failed.length} candidates failed this gate</summary><table class="t">${g.failed.slice(0,80).map(x=>`<tr><td style="width:250px"><a href="#/c/${enc(x.key)}">${esc(x.key)}</a></td><td>${esc(x.text)}</td></tr>`).join("")}</table></details>`:""}</div>
         <div>${chip(g.failed.length+" failed","bad")} ${chip(g.warned.length+" warned","warn")}</div></div>`).join(""));
       if(gate){ const el = document.getElementById("gate-"+gate); if(el){ el.scrollIntoView({block:"start"}); el.classList.add("flash"); el.querySelector("details")?.setAttribute("open",""); } }
-    } else if(["selection","slack","review","gold","examples"].includes(sec)){
+    } else if(["selection","slack","review","gold","examples","manual","blueprint"].includes(sec)){
       const d = await api("/api/doc?name="+(sec==="examples"?"anchors":sec)); body(`<div class="small muted">${esc(d.path)}</div>${md(d.text)}`);
     } else if(sec==="calibration"){
       const B = await api("/api/calibration");
