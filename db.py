@@ -45,7 +45,7 @@ CREATE TABLE IF NOT EXISTS events (
 CREATE INDEX IF NOT EXISTS ev_key ON events(key);
 """
 
-JSON_COLS = ("screen", "rank", "judge", "mech", "probes", "history", "notes", "seed")
+JSON_COLS = ("screen", "rank", "judge", "mech", "probes", "history", "notes", "seed", "triage")
 NOTES = config.NOTES
 
 
@@ -65,7 +65,7 @@ def connect():
         c.execute("ALTER TABLE candidates ADD COLUMN notes TEXT")
     if "seed" not in cols:
         c.execute("ALTER TABLE candidates ADD COLUMN seed TEXT")
-    for col in ("helix_state", "helix_drops"):
+    for col in ("helix_state", "helix_drops", "triage"):
         if col not in cols:
             c.execute(f"ALTER TABLE candidates ADD COLUMN {col} TEXT")
     return c
@@ -143,6 +143,11 @@ def derive_stage(c, key):
     full = [p for t, p in probes.items() if t not in ("-kill", "kill") and p.get("runs")]
     if full:
         stage, why = "probed", full[-1].get("verdict", "")
+    tri = d.get("triage") or {}
+    if tri.get("verdict") and tri["verdict"] != "PREWARM":   # triage.sh decides over the older single steps
+        v = tri["verdict"].rstrip("?")
+        stage = {"GO": "go", "MAYBE": "maybe", "DROP": "killed", "MANUAL": "manual"}.get(v, stage)
+        why = f"triage {tri['verdict']}" + (f" ({tri['category']})" if tri.get("category") else "") + f": {tri.get('why', '')}"
     if stage == "new" and d["history"]:
         last = d["history"][-1]
         why = last.get("verdict", "")
@@ -224,6 +229,8 @@ def import_triage_md(c):
                                        "verdict": f"{verdict}: {reason}"[:900], "src": f.name,
                                        "what": re.sub(r"\s+", " ", what)[:200]}])
                 c.execute("UPDATE candidates SET source=COALESCE(source,'triage') WHERE key=?", (k,))
+                if f.name == "radar-features.md":   # feature pilot leads: always marked as features
+                    c.execute("UPDATE candidates SET source='feature' WHERE key=?", (k,))
                 n_rows += 1
     return n_rows
 
@@ -473,6 +480,102 @@ def import_seeds(c):
     return n
 
 
+def import_features(c):
+    """Feature-pilot leads from radar.py --features (triage/radar-features.md): one candidate per row."""
+    f = TRIAGE / "radar-features.md"
+    if not f.exists():
+        return 0
+    n = 0
+    for line in f.read_text().splitlines():
+        m = re.match(r"\|\s*(\d+)\s*\|\s*\[([\w.-]+/[\w.-]+)#(\d+)\]\([^)]*\)\s*\|\s*([^|]*)\|\s*([^|]*)\|\s*([^|]*)\|\s*([^|]*)\|", line)
+        if not m:
+            continue
+        score, repo, num, merged, title, prod, why = m.groups()
+        key = f"{repo}#{num}"
+        cur = get(c, key)
+        upsert(c, key, title=title.strip(), history=[] if cur else [{"date": merged.strip()[:10], "title": "Feature radar",
+               "verdict": f"feature lead (radar score {score}): {prod.strip()}; {why.strip()}"[:900], "src": f.name, "what": ""}])
+        c.execute("UPDATE candidates SET source='feature' WHERE key=?", (key,))
+        n += 1
+    return n
+
+
+TRIAGE_FILE = re.compile(r"^(.+)-(\d{8}-\d{6})\.md$")
+
+
+def _slug(key):
+    return key.replace("/", "-").replace("#", "-pr")
+
+
+def task_matches(name, key):
+    """a Helix task folder name (scalar-scalar-pr8906-..., tanstack-virtual-pr1465, https-github-com-x-y-pull-19751) -> key?"""
+    name = name.lower()
+    repo, n = key.split("#")[0].split("/")[1].lower(), key.split("#")[1]
+    return name.startswith(_slug(key).lower()) or (repo in name and re.search(rf"(pr|pull)-?{n}(\D|$)", name) is not None)
+
+
+def import_triage(c):
+    """triage.sh verdicts (triage/verdict/), manual sheets (triage/manual/), pre-upload gate reports (triage/gate/),
+    and the coverage/visibility checks spike json keeps -> the `triage` column (latest verdict wins)."""
+    keys = {_slug(r["key"]).lower(): r["key"] for r in c.execute("SELECT key FROM candidates")}
+    found = {}
+    for f in sorted((TRIAGE / "verdict").glob("*.md")):
+        m = TRIAGE_FILE.match(f.name)
+        if not m or m.group(1).lower() not in keys:
+            continue
+        t = f.read_text(errors="replace")
+        v = re.search(r"^VERDIKT\s+(\S+)", t, re.M)
+        if not v:
+            continue
+        cat = re.search(r"^Helix kategorija \(ako DROP\):\s*(.+)$", t, re.M)
+        why = re.search(r"^- Zašto:\s*(.+)$", t, re.M)
+        block = re.search(r"```\n(.*?)```", t, re.S)
+        key = keys[m.group(1).lower()]
+        rec = {"verdict": v.group(1), "category": (cat.group(1).split("+")[0].strip(" —-") if cat else ""),
+               "why": why.group(1).strip()[:400] if why else "", "ts": m.group(2), "file": str(f),
+               "block": block.group(1).strip()[:2500] if block else "", "report_only": "report-only" in t[:300]}
+        if key not in found or rec["ts"] >= found[key]["ts"]:
+            found[key] = rec
+    for f in sorted((TRIAGE / "manual").glob("*.md")):
+        key = keys.get(f.stem.lower())
+        if key:
+            found.setdefault(key, {})["manual_sheet"] = str(f)
+    for f in sorted((TRIAGE / "gate").glob("*.md")):
+        m = TRIAGE_FILE.match(f.name)
+        name = (m.group(1) if m else f.stem).lower()
+        key = next((k for sl, k in keys.items() if task_matches(name, k)), None)
+        if not key:
+            continue
+        t = f.read_text(errors="replace")
+        g = re.search(r"^GATE (READY|NOT READY)", t, re.M)
+        rec = found.setdefault(key, {})
+        if not rec.get("gate") or (m and m.group(2) >= rec["gate"].get("ts", "")):
+            rec["gate"] = {"result": g.group(1) if g else "?", "file": str(f), "ts": m.group(2) if m else "",
+                           "fails": re.findall(r"^- FAIL (.+)$", t, re.M)[:6]}
+    for f in sorted(SPIKE.glob("*.json")):
+        key = keys.get(f.stem.lower())
+        if not key:
+            continue
+        try:
+            d = json.loads(f.read_text())
+        except ValueError:
+            continue
+        cov, vis = d.get("coverage") or {}, d.get("visibility") or {}
+        if cov or vis:
+            rec = found.setdefault(key, {})
+            if cov:
+                rec["coverage"] = {"gold": len(cov.get("gold_files") or []), "uncovered": cov.get("uncovered") or [],
+                                   "untestable": cov.get("untestable_files") or [], "strengthened": bool(cov.get("test_strengthened"))}
+            if vis:
+                tests = vis.get("tests") or {}
+                items = tests.items() if isinstance(tests, dict) else ((t.get("id"), t) for t in tests)
+                rec["not_visible"] = [i for i, t in items if isinstance(t, dict) and not t.get("visible")][:10]
+    for key, rec in found.items():
+        c.execute("UPDATE candidates SET triage=? WHERE key=?", (json.dumps(rec), key))
+        derive_stage(c, key)
+    return len(found)
+
+
 def cmd_import():
     c = connect()
     with c:
@@ -482,9 +585,11 @@ def cmd_import():
         nn = import_notes(c)
         hx = import_helix(c)
         sn = import_seeds(c)
+        import_features(c)
+        tr = import_triage(c)
     total = c.execute("SELECT COUNT(*) FROM candidates").fetchone()[0]
     stages = c.execute("SELECT stage, COUNT(*) FROM candidates GROUP BY stage ORDER BY 2 DESC").fetchall()
-    print(f"seen lines {a}, spike files {b}, poller entries {d}, triage table rows {t}, PR titles fetched {ft}, note files {nn}, helix gone {hx}, seeds {sn}; {total} candidates: "
+    print(f"triage records {tr}, seen lines {a}, spike files {b}, poller entries {d}, triage table rows {t}, PR titles fetched {ft}, note files {nn}, helix gone {hx}, seeds {sn}; {total} candidates: "
           + ", ".join(f"{s} {k}" for s, k in stages))
 
 

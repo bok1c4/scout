@@ -5,9 +5,10 @@ Nothing here calls a model or the network.
 """
 import re
 
-STAGE_BASE = {"survived": 80, "probed": 50, "ranked": 60, "screened": 50, "new": 40,
+STAGE_BASE = {"go": 90, "maybe": 60, "manual": 35, "survived": 80, "probed": 50, "ranked": 60, "screened": 50, "new": 40,
               "untestable": 20, "killed": 10, "screened_out": 10}
-STAGE_WHY = {"survived": "survived the Haiku kill-test", "probed": "model runs exist", "ranked": "ranked by the ranker",
+STAGE_WHY = {"go": "triage GO (fair test, Haiku x4, Opus x2 in band)", "maybe": "triage MAYBE: one open question",
+             "manual": "triage MANUAL: tools could not run its tests, check by hand", "survived": "survived the Haiku kill-test", "probed": "model runs exist", "ranked": "ranked by the ranker",
              "screened": "passed the mechanical screen", "new": "not judged yet", "untestable": "no working test environment",
              "killed": "too easy in the kill-test", "screened_out": "screened out"}
 VERDICT_PTS = {"take": (25, "a scan said take"), "maybe": (15, "a scan said maybe"), "reconsider": (5, "marked reconsider"),
@@ -162,7 +163,50 @@ def seed_overrides(d):
     return {f.split()[0] for f in fails} <= {"G4", "G7"}
 
 
+TRIAGE_COST = "~$3, 15-30 min"
+
+
 def next_step(d):
+    """the single next step; the older spike / kill-test / probe steps are all one triage.sh run now"""
+    kind, step = _next_step(d)
+    tri = d.get("triage") or {}
+    if kind == "mine":
+        g = tri.get("gate")
+        step += (f" Pre-upload gate: {g['result']}" + (f" ({'; '.join(g['fails'][:2])})" if g.get("fails") else "") + "."
+                 if g else " Before upload: run the pre-upload gate (oracle x3, Helix checks, Opus x4 + Haiku x4 with media).")
+        return kind, step
+    if kind in ("spike", "kill", "probe"):
+        base = step.rsplit("Next:", 1)[0]
+        base = re.sub(r"[:,;]?\s*(read the diff, )?(then )?run (the )?(spike|kill-test|probe)\b(?:[^.]|\.\d)*\.?", ".", base, flags=re.I)
+        base = re.sub(r"\s*\.\s*\.", ".", base).strip(" .:") + "."
+        return "triage", base + f" Next: triage ({TRIAGE_COST}): environment, fair test with coverage, Haiku x4, Opus x2, one verdict."
+    if kind == "blocked":
+        if tri.get("verdict") == "MANUAL" or tri.get("manual_sheet"):
+            return "manual", "Triage MANUAL: no test environment the tools could build. Follow the manual sheet (40 min, kb/manual-triage.md)."
+        return "triage", (f"Earlier spike had no test environment; triage now supports Python/pytest and CI services: run triage "
+                          f"({TRIAGE_COST}), and if it says MANUAL, follow the manual sheet.")
+    return kind, step
+
+
+def _triage_step(d):
+    tri = d.get("triage") or {}
+    v = tri.get("verdict")
+    if not v or v == "PREWARM":
+        return None
+    why = (tri.get("why") or "")[:220]
+    if v.startswith("DROP"):
+        return "done", f"Nothing to do: triage {v}" + (f" ({tri['category']})" if tri.get("category") else "") + f": {why}"
+    if v.startswith("GO"):
+        return "claim", (f"Triage {v}: {why}. Next: Check existing work on Helix and claim it; fill the 5 lines in the verdict "
+                         "(symptom, obvious fix, media); after building, run the pre-upload gate.")
+    if v == "MAYBE":
+        return "read", f"Triage MAYBE: {why}. Read the verdict block, answer its one question, then rerun triage with --reuse-test."
+    if v == "MANUAL":
+        return "manual", f"Triage MANUAL: {why[:160]}. Follow the manual sheet (40 min, kb/manual-triage.md)."
+    return None
+
+
+def _next_step(d):
     st, dec = d.get("stage"), d.get("decision")
     ns = note_state(d)
     if ns and ns[0] == "dropped":
@@ -180,6 +224,9 @@ def next_step(d):
         return "mine", "Your Helix task: " + tip + "."
     if ns and ns[0] == "review":
         return "review", "Task is with Helix: " + ns[1][:220]
+    ts = _triage_step(d)
+    if ts and not (d.get("helix_state") or "").startswith("taken"):
+        return ts
     easy = [p.get("verdict") for p in (d.get("probes") or {}).values() if re.search(r"too easy", p.get("verdict") or "", re.I)]
     if easy:
         return "done", "Nothing to do: model runs say too easy (" + easy[-1][:160] + ")"
